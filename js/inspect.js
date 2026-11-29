@@ -1,5 +1,6 @@
 // What the vehicle card shows when a vehicle is clicked in the viewport (no DOM).
 // Read-only: values are changed in Properties.
+import { camPairs, camSenders } from './camlog.js';
 
 const CAUSE = { event: 'brake event', lights: 'brake lights', EEBL: 'EEBL warning' };
 const sec = (t) => (t === undefined || t === null ? '—' : `${t.toFixed(2)} s`);
@@ -23,6 +24,16 @@ export function vehicleFacts(sim, id) {
       ['Brakes at', v.brakeStart === undefined ? '—' : `${sec(v.brakeStart)} · ${CAUSE[v.brakeCause] ?? ''}`],
       ['Crashed at', sec(v.crashedAt)],
       ['V2X', v.equipped ? `equipped · ${v.denmTable?.size ?? 0} DENM received` : 'not equipped'],
+      ['CAM', camLine(sim, v)],
     ],
   };
+}
+
+// CAM in one line: measured sending rate and how many vehicles it currently hears (see the CAM tab).
+function camLine(sim, v) {
+  if (!v.equipped) return '—';
+  const sent = camSenders(sim).find((s) => s.id === v.id);
+  if (!sent) return '—';
+  const hears = camPairs(sim, { id: v.id }).filter((p) => p.to === v.id && p.status === 'receiving').length;
+  return `sends ${sent.rate === null ? '—' : `${sent.rate.toFixed(1)} Hz`} · hears ${hears}`;
 }

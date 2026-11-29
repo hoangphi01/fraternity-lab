@@ -27,6 +27,7 @@ flowchart LR
 | Scenario | `defaultScenario()` in `js/sim.js` | the editable setup: plain data, JSON-serialisable | contain functions or derived state |
 | Parameter schema | `PARAMS` in `js/sim.js` | label, unit, min, max, step, tab and panel of every editable value | contain UI code |
 | Simulation core | `js/sim.js` | time, vehicle state, links; advances one `timeStep` per `step()` | touch the DOM, read the clock, use randomness without a seed |
+| CAM | `js/cam.js`, `js/camlog.js` | CAM generation rules (EN 302 637-2, 6.1.3), compact records (Float64Array columns), per-pair summaries and message lines (pure) | change how drivers react; draw from the EEBL random numbers |
 | Camera | `js/camera.js` | world ↔ screen transform, fit, zoom, pan, grid step (pure functions) | touch the DOM |
 | Render | `js/render.js` | drawing the viewport, hit testing | change simulation state |
 | Viewport | `js/ui/viewport.js` | zoom, pan, select, drag vehicles (setup only) | contain simulation rules |
@@ -48,7 +49,7 @@ flowchart LR
 | Compare | `js/compare.js` | sensor-only vs EEBL runs of one scenario, verdict | change the input scenario |
 | Sweep | `js/sweep.js` | headless runs over a range of values; keeps only metrics | keep histories |
 | Command parser / commands | `js/command.js`, `js/commands.js` | tokenizer and parser (no `eval`); commands validated with `PARAMS` | evaluate code |
-| Widgets | `js/ui/dialog.js`, `floatpanel.js`, `contextmenu.js`, `numfield.js`, `fields.js` (toggle, choice), `plot.js`, `download.js`, `drag.js` (every pointer drag), `svgctx.js` (a canvas context that writes SVG), `export.js` (figures: SVG or PNG with the stamp), `vehiclecard.js` (the card next to a clicked vehicle; content from `js/inspect.js`) | reusable pieces; any new dialog, floating panel, menu, number input or chart uses them | be copied into another file |
+| Widgets | `js/ui/dialog.js`, `floatpanel.js`, `contextmenu.js`, `numfield.js`, `fields.js` (toggle, choice), `plot.js`, `download.js`, `drag.js` (every pointer drag), `svgctx.js` (a canvas context that writes SVG), `export.js` (figures: SVG or PNG with the stamp), `vehiclecard.js` (the card next to a clicked vehicle; content from `js/inspect.js`), `table.js` (data tables), `camview.js` (the CAM tab) | reusable pieces; any new dialog, floating panel, menu, number input or chart uses them | be copied into another file |
 | Wiring | `js/main.js` | selection, run loop, keyboard, theme | contain simulation rules |
 
 ## 2. Rules

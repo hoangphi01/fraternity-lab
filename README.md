@@ -17,6 +17,7 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Models (labelled as models):** range D for communication links; collision when a vehicle reaches the rear of the one ahead (both stop).
 - **Drivers and EEBL (models):** emergency brake events; each driver reacts after a reaction time and brakes to a stop. *Sensor only*: the driver sees the brake lights of the vehicle directly ahead. *Sensor + EEBL*: a hard-braking equipped vehicle also warns every equipped vehicle behind it within range D.
 - **Vehicle card:** click a vehicle in the viewport to see its live state next to it: position, speed, when it was warned, when and why it brakes, when it crashed, DENMs received. It follows the vehicle; Esc, × or a click on the road closes it.
+- **CAM (ETSI EN 302 637-2 v1.4.1):** every equipped vehicle sends CAMs by the generation rules of clause 6.1.3 (a CAM when heading, position or speed changed by more than 4°, 4 m or 0.5 m/s, between 100 ms and 1 s apart) or at a fixed rate (model of an implementation); single hop to every equipped vehicle within range D. In the viewport (overlay CAM): a ring when a vehicle sends, a blink on each receiver, a cross for a lost copy, lines to the receivers of the selected vehicle. The **CAM tab** shows, per sender, CAMs sent, measured rate and trigger, and per receiver ← sender pair, received, lost, measured rate, last arrival (local clock) and whether CAMs still arrive; plus the message lines (filter by vehicle, export as `.txt`). CAMs do not change how drivers react, and use their own random numbers, so EEBL results stay the same.
 - **DENM traffic in the viewport:** each transmission, each message travelling to a receiver, arrivals and lost messages are drawn at their times (overlay Messages); seeking shows any moment again.
 - **DENM (ETSI TS 103 831 v2.3.1):** the EEBL warning is a DENM (cause 99 / sub cause 1) with actionId, detectionTime, referenceTime, validityDuration (default 600 s) and optional repetition; receivers keep a message table and discard expired, repeated and older DENMs (clause 8.4.2). A vehicle that comes into range later is warned by a repetition. Brake lights are seen within a sensor range.
 - **Channel for EEBL warnings (model):** latency, jitter and loss with a seeded random generator; the seed is part of the scenario and of the stamp.
@@ -68,6 +69,8 @@ js/sweep-worker.js       Web Worker for 2D sweeps
 js/compare.js            sensor-only vs EEBL
 js/replay.js             recorded position logs: lane axis, speeds, metrics, derived scenario
 js/denm.js               DENM model (TS 103 831 v2.3.1)
+js/cam.js                CAM generation (EN 302 637-2 v1.4.1, 6.1.3) and CAM records
+js/camlog.js             CAM monitor contents: lines, per-sender and per-pair summaries
 js/inspect.js            facts shown on the vehicle card
 js/random.js             seeded random numbers
 js/selfcheck.js          self-check cases
@@ -79,7 +82,7 @@ js/camera.js             world <-> screen transform (pure)
 js/render.js             draws the viewport
 js/ui/*.js               editors and widgets: viewport, outliner, properties, number field, timeline,
                          speed chart, results, console, sweep view, plot axes, context menu, dialog,
-                         floating panel, layout, download, SVG context, figure export, vehicle card
+                         floating panel, layout, download, SVG context, figure export, vehicle card, CAM monitor, tables
 js/main.js               wiring: selection, run loop, keyboard, theme
 test/                    tests (Node.js)
 tools/make-version.mjs   writes version.json (version + file list) for the updater

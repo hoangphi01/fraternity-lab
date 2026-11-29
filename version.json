@@ -1,9 +1,11 @@
 {
-  "version": "0.12.0",
+  "version": "0.13.0",
   "files": [
     "css/style.css",
     "index.html",
+    "js/cam.js",
     "js/camera.js",
+    "js/camlog.js",
     "js/command.js",
     "js/commands.js",
     "js/compare.js",
@@ -25,6 +27,7 @@
     "js/sweep-worker.js",
     "js/sweep.js",
     "js/sweep2d.js",
+    "js/ui/camview.js",
     "js/ui/console.js",
     "js/ui/contextmenu.js",
     "js/ui/dialog.js",
@@ -42,6 +45,7 @@
     "js/ui/speedchart.js",
     "js/ui/svgctx.js",
     "js/ui/sweepview.js",
+    "js/ui/table.js",
     "js/ui/timeline.js",
     "js/ui/vehiclecard.js",
     "js/ui/viewport.js",

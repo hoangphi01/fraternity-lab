@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: expected values written from memory of the standard
+- **What:** two CAM test expectations were wrong while the code was right: after a speed trigger at 0.1 s the test expected no CAM until 1 s, but clause 6.1.3 keeps T_GenCam = 0.1 s for N_GenCam = 3 more CAMs (0.2, 0.3, 0.4 s); and a test asked for the CAMs of t = 0 before any step had run (they are made by the first step).
+- **Why:** the expectations followed a rough idea of the rule ("1 Hz when nothing changes") and of the loop, not the clause text and the step semantics.
+- **Rule:** write each expected value from the clause text, quoted next to it in the test; when a test fails, reread the clause before changing code.
+
+## 2026-11-29: a new random draw must not move the old ones
+- **What:** CAM loss and jitter need random numbers; drawing them from the EEBL generator would have changed every DENM loss and delay, so old links and examples would give other results.
+- **Rule:** each new random effect gets its own seeded generator (derived from the scenario seed); a test checks that the DENM traffic is identical when the CAM rate changes.
+
 ## 2026-11-29: a test that expected the wrong value
 - **What:** the vehicle-card test expected V3 to hold 1 DENM at 3 s; the tool showed 2, and the tool was right.
 - **Why:** V2 also brakes hard at 2 s, so it sends its own EEBL DENM (actionId 2/1), which V3 receives too. The expectation was written from the story of the example ("V1 warns the others"), not from the model.

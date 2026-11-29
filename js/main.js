@@ -26,6 +26,8 @@ import { parsePositionsCSV, buildRecording, scenarioFromRecording, compareRecord
 import { scenarioId } from './stamp.js';
 import { createConsole } from './ui/console.js';
 import { createSweepView } from './ui/sweepview.js';
+import { createCamView } from './ui/camview.js';
+import { camLines } from './camlog.js';
 import { seekTo } from './seek.js';
 import { exportFigure } from './ui/export.js';
 import { startUpdater, justUpdated } from './updater.js';
@@ -46,7 +48,7 @@ const vehicleCard = createVehicleCard($('viewport-area'), { onClose: () => { car
 let playing = false;
 let lastFrame = 0;
 let carry = 0; // simulated seconds not yet stepped
-const overlays = { grid: true, links: true, range: true, labels: true, messages: true, chart: true };
+const overlays = { grid: true, links: true, range: true, labels: true, messages: true, cam: true, chart: true };
 
 const locked = () => sim.started;
 const selectedVehicle = () => scenario.vehicles.find((v) => v.id === selectedId) || null;
@@ -170,6 +172,7 @@ function refresh() {
   if (overlays.chart) speedChart.draw();
   if (!$('results').hidden) results.render();
   if (!$('sweep').hidden) sweepView.sync();
+  if (!$('cam').hidden) camView.sync();
 }
 
 function setIcon(button, name) {
@@ -458,6 +461,18 @@ function figureMenu(button, { draw, w, h, title, name }) {
     { label: 'PNG (2×)', icon: 'image', action: () => go('png') },
   ]);
 }
+
+// wall clock (ms) of t = 0 of the current run: the time of its "start" line in the log, or null
+const runWall0 = () => {
+  if (!sim.started) return null;
+  const start = log.entries.findLast((e) => e.source === 'SIM' && /^start/.test(e.message));
+  return start ? start.wall.getTime() - Math.round(start.simTime * 1000) : null;
+};
+const camView = createCamView($('cam'), {
+  getSim: () => sim,
+  getWall0: runWall0,
+  onExport: (id) => downloadText(`v2x-lab-cam-${fileStamp()}.txt`, withStamp(`${camLines(sim, { id, wall0: runWall0() }).join('\n')}\n`, sim.scenario)),
+});
 
 const sweepView = createSweepView($('sweep'), {
   getScenario: () => scenario,

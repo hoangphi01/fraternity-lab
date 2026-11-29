@@ -23,6 +23,7 @@ Never hard-code a colour in CSS or canvas code. Use a variable; on the canvas re
 | `--road` / `--road-line` | road surface, road edges | `#c3c8d0` / `#ffffff` | `#3b3e45` / `#9da2ab` |
 | `--vehicle` / `--vehicle-nose` | vehicle body, front of the vehicle | `#2f3542` / `#8a919d` | `#d5d8de` / `#7d828c` |
 | `--link` | communication links | blue 60 % | blue 70 % |
+| `--cam` | CAM traffic (rings, blinks, lines of the selected sender) | `#0d9488` | `#2dd4bf` |
 | `--range` / `--range-edge` | communication range area and its dashed edge | blue 8 % / 40 % | blue 10 % / 50 % |
 
 - Three theme modes, chosen with the top-bar button (shortcut `T`) and remembered in `localStorage`: **auto** (follows the system), **light**, **dark**. The choice is stored as `data-theme` on `<html>`.
@@ -93,7 +94,8 @@ The screen is split into areas, each with its own 28 px header (title left, area
 | scenario / channel | `settings-2`, `radio` |
 | road / group of objects | `route`, `folder` |
 | viewport / properties | `box`, `sliders-horizontal` |
-| overlays: grid / links / range / labels / messages | `grid-3x3`, `spline`, `radar`, `tag`, `mail` |
+| overlays: grid / links / range / labels / CAM / messages | `grid-3x3`, `spline`, `radar`, `tag`, `radio`, `mail` |
+| CAM tab | `radio` |
 | timeline / log | `clock`, `scroll-text` |
 | speed chart | `chart-line` |
 | examples / open / save / share | `book-open`, `folder-open`, `save`, `share-2` |
@@ -114,6 +116,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - Positions along the road are always to scale. When zoomed out, the lane (min 28 px) and vehicles (min 16 × 10 px) are drawn wider than to scale; the overlay text then says "widths not to scale".
 - Grid: minor lines at least 12 px apart (1, 2, 5, 10, … m), major lines every 5 minor; distance labels on major lines at the bottom edge.
 - The end of the road has a `--muted` handle (4 px bar); in setup it can be dragged to change the road length (never shorter than the farthest vehicle or profile point).
+- CAM traffic (overlay CAM), lighter than DENM because CAMs are frequent: a thin `--cam` ring from the sender up to range D (0.3 s, 40 % opacity, 80 % for the selected vehicle), a dot blinking above each receiver (0.15 s), a small `--danger` cross for a lost copy (0.4 s), and for the selected sender a line to each receiver.
 - DENM traffic (overlay Messages): a `--link` wave from the sender up to range D (0.4 s), a dashed `--accent` path with a dot travelling to each receiver (at least 0.3 s), a ring at arrival (0.4 s), a `--danger` cross for a lost message (0.6 s). Messages are the strongest layer; links are drawn thin at 40 % opacity behind them.
 - Links are arcs above the vehicles; the range of the selected vehicle is a translucent band with a dashed edge.
 - A braking vehicle shows a `--danger` brake light at its rear; a vehicle that received an EEBL warning shows an orange warning triangle above it (not for brake lights).

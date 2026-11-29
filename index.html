@@ -43,6 +43,7 @@
           <button class="icon-btn on" data-overlay="links" title="Links"><i data-lucide="spline"></i></button>
           <button class="icon-btn on" data-overlay="range" title="Range of the selected vehicle"><i data-lucide="radar"></i></button>
           <button class="icon-btn on" data-overlay="labels" title="Labels"><i data-lucide="tag"></i></button>
+          <button class="icon-btn on" data-overlay="cam" title="CAM messages (send, receive, lost)"><i data-lucide="radio"></i></button>
           <button class="icon-btn on" data-overlay="messages" title="DENM messages (EEBL warnings)"><i data-lucide="mail"></i></button>
           <button class="icon-btn on" data-overlay="chart" title="Speed chart"><i data-lucide="chart-line"></i></button>
         </span>
@@ -89,6 +90,7 @@
       <span class="tabs" role="tablist">
         <button class="tab active" data-view="timeline"><i data-lucide="clock"></i> Timeline</button>
         <button class="tab" data-view="log"><i data-lucide="scroll-text"></i> Log</button>
+        <button class="tab" data-view="cam"><i data-lucide="radio"></i> CAM</button>
         <button class="tab" data-view="results"><i data-lucide="table"></i> Results</button>
         <button class="tab" data-view="console"><i data-lucide="terminal"></i> Console</button>
         <button class="tab" data-view="sweep"><i data-lucide="flask-conical"></i> Sweep</button>
@@ -103,6 +105,7 @@
     </header>
     <canvas id="timeline" class="view"></canvas>
     <pre id="log" class="scroll view" hidden></pre>
+    <div id="cam" class="view" hidden></div>
     <div id="results" class="scroll view" hidden></div>
     <div id="console" class="view" hidden></div>
     <div id="sweep" class="view" hidden></div>

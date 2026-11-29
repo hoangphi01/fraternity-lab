@@ -2,6 +2,7 @@
 import { SILENT_LOG } from './log.js';
 import { mulberry32 } from './random.js';
 import { EEBL_EVENT, DEFAULT_VALIDITY, repetitionTimes, receiveDenm } from './denm.js';
+import { createCamGenerator, createCamRecord } from './cam.js';
 // Kept separate so that recorded runs (ROS bag, pcap) can later be replayed through the same view.
 
 export const VEHICLE_DEFAULTS = {
@@ -31,6 +32,7 @@ export function newVehicle(fields) {
 export const SCENARIO_DEFAULTS = {
   mode: 'none', hardBrake: 4, sensorRange: 150, latency: 0, jitter: 0, loss: 0, seed: 1,
   denmValidity: 600, repetitionInterval: 0, repetitionDuration: 0,
+  camMode: 'etsi', camCheck: 0.05, camRate: 10,
 };
 
 const MOTION_NOTE = 'Model, not vehicle physics: speed changes linearly toward the target speed. '
@@ -63,9 +65,18 @@ export const PARAMS = [
   { target: 'scenario', tab: 'channel', panel: 'EEBL warnings', key: 'jitter', label: 'Jitter', unit: 's', min: 0, max: 1, step: 0.01 },
   { target: 'scenario', tab: 'channel', panel: 'EEBL warnings', key: 'loss', label: 'Loss', unit: '', min: 0, max: 1, step: 0.01 },
   { target: 'scenario', tab: 'channel', panel: 'EEBL warnings', key: 'seed', label: 'Seed', unit: '', min: 0, max: 999999, step: 1,
-    note: 'Model parameters, not from a standard. Each EEBL warning to a vehicle is lost with probability Loss; otherwise '
+    note: 'Model parameters, not from a standard. Each EEBL warning (and each CAM) to a vehicle is lost with probability Loss; otherwise '
       + 'it arrives after Latency + Jitter × u (u uniform in [0, 1)). Brake lights have no delay. Random numbers come from '
-      + 'the seed, so a run can be reproduced.' },
+      + 'the seed (CAMs use their own sequence, so they do not change the EEBL results), so a run can be reproduced.' },
+  { target: 'scenario', tab: 'channel', panel: 'CAM (EN 302 637-2)', key: 'camMode', type: 'choice', label: 'Mode',
+    options: [['etsi', 'ETSI 6.1.3 (dynamic)'], ['fixed', 'Fixed rate']] },
+  { target: 'scenario', tab: 'channel', panel: 'CAM (EN 302 637-2)', key: 'camCheck', label: 'T_CheckCamGen', unit: 's', min: 0.01, max: 0.1, step: 0.01, enabledBy: 'camMode=etsi' },
+  { target: 'scenario', tab: 'channel', panel: 'CAM (EN 302 637-2)', key: 'camRate', label: 'Fixed rate', unit: 'Hz', min: 1, max: 10, step: 1, enabledBy: 'camMode=fixed',
+    note: 'EN 302 637-2 v1.4.1, 6.1.3: a CAM when heading, position or speed changed by more than 4°, 4 m or 0.5 m/s since the '
+      + 'last CAM, at least T_GenCamMin = 100 ms apart, otherwise after T_GenCam (default T_GenCamMax = 1 s; after a dynamics '
+      + 'trigger it is kept for N_GenCam = 3 CAMs). The road is straight, so the heading never changes. Single hop to every '
+      + 'equipped vehicle within range D, never forwarded (6.1.1). Model choices: T_CheckCamGen (the standard only requires at most '
+      + 'T_GenCamMin), the first CAM at the start, no DCC. CAMs are shown, they do not change how drivers react.' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'x', label: 'Start position', unit: 'm', min: 0, max: 'roadLength', step: 1 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'speed', label: 'Initial speed', unit: 'm/s', min: 0, max: 70, step: 0.5 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'targetSpeed', label: 'Target speed', unit: 'm/s', min: 0, max: 70, step: 0.5, disabledBy: 'profile' },
@@ -209,6 +220,13 @@ export class Simulation {
     // { kind: 'rx', t, arrives, from, to, actionId, lost } (numbers and ids only; rebuilt by a replay)
     this.messages = [];
     for (const v of this.vehicles) v.denmTable = new Map(); // receiving ITS-S message table (TS 103 831, 8.4.1.6)
+    // CAMs (EN 302 637-2): one generator per equipped vehicle, their own random numbers, records for the views
+    const camOpts = { mode: this.scenario.camMode, check: this.scenario.camCheck, rate: this.scenario.camRate };
+    for (const v of this.vehicles) v.camGen = v.equipped ? createCamGenerator(camOpts) : null;
+    this.camClock = createCamGenerator(camOpts); // only for the check instants
+    this.camChecked = -1;
+    this.camRng = mulberry32((this.scenario.seed ^ 0x5bd1e995) >>> 0);
+    this.cam = createCamRecord();
     this.collisions = []; // { t, follower, lead, closing }
     this.minGap = null;   // { value, t, follower, lead }: smallest gap, also inside steps
     // History stored by column (plain number arrays, one per vehicle): compact, and easy to plot or export.
@@ -437,6 +455,33 @@ export class Simulation {
     }
   }
 
+  // CAMs at the check instants inside the step, on the final motion of the step (after brakes and collisions).
+  // Single hop to every equipped vehicle within range D, ahead or behind (EN 302 637-2, 6.1.1); the channel
+  // model is the one of the EEBL warnings, with its own random numbers.
+  generateCams(onRoad, motion, t0, dt) {
+    const sc = this.scenario;
+    const senders = onRoad.filter((v) => v.camGen);
+    for (const tc of this.camClock.checkTimes(this.camChecked, t0 + dt)) {
+      const s = Math.max(0, tc - t0);
+      for (const v of senders) {
+        const m = motion.get(v);
+        const x = posAt(m, s);
+        const speed = velAt(m, s);
+        const why = v.camGen.check(tc, { x, speed, heading: 0 });
+        if (!why) continue;
+        const h = Math.min(1e-3, dt);
+        const accel = s >= h ? (speed - velAt(m, s - h)) / h : (velAt(m, s + h) - speed) / h;
+        const tx = this.cam.send(tc, v.id, x, speed, accel, why);
+        for (const u of senders) {
+          if (u === v || Math.abs(posAt(motion.get(u), s) - x) > sc.range) continue;
+          if (sc.loss > 0 && this.camRng() < sc.loss) { this.cam.receive(tx, u.id, tc, true); continue; }
+          this.cam.receive(tx, u.id, tc + sc.latency + (sc.jitter > 0 ? sc.jitter * this.camRng() : 0), false);
+        }
+      }
+    }
+    this.camChecked = t0 + dt;
+  }
+
   // Pairs of vehicle ids in communication range (simple disc model, no loss or delay yet).
   computeLinks() {
     const links = new Set();
@@ -465,7 +510,9 @@ export class Simulation {
     const motion = new Map(onRoad.map((v) => [v, motionOf(v, dt)]));
     this.applyBrakeEvents(onRoad, motion, t0, dt);
     this.findCollisions(onRoad, motion, t0, dt);
+    this.generateCams(onRoad, motion, t0, dt);
     this.time = t0 + dt;
+    this.cam.deliver(this.time);
     for (const v of onRoad) {
       if (v.crashed) continue;
       const m = motion.get(v);

@@ -70,7 +70,7 @@ export function createProperties(root, { params, getTarget, getScenario, isLocke
           : p.type === 'choice'
             ? createChoice({ label: p.label, options: p.options, value: obj[p.key], onChange: (v) => onChange(p, v) })
             : createNumField({ label: p.label, unit: p.unit, min: p.min, max, step: p.step, value: obj[p.key], onChange: (v) => onChange(p, v) });
-        field.setDisabled(isLocked() || (p.disabledBy && obj[p.disabledBy]?.length > 0) || (p.enabledBy && !obj[p.enabledBy]));
+        field.setDisabled(isLocked() || (p.disabledBy && obj[p.disabledBy]?.length > 0) || (p.enabledBy && !(p.enabledBy.includes('=') ? String(obj[p.enabledBy.split('=')[0]]) === p.enabledBy.split('=')[1] : obj[p.enabledBy])));
         pb.appendChild(field.el);
         if (p.note) {
           const n = document.createElement('p');

@@ -151,6 +151,71 @@ export function createRenderer(canvas) {
     }
   }
 
+  // CAM traffic around the current time, lighter than DENM (CAMs are frequent): a thin ring when a vehicle
+  // sends, a short blink above a vehicle that receives one, a small cross when a copy is lost. For the
+  // selected vehicle, a line to each vehicle that receives its CAM.
+  const CAM_WAVE = 0.3;  // s
+  const CAM_BLINK = 0.15; // s
+  const CAM_LOST = 0.4;  // s
+  function drawCams(sim, view, c, selectedId) {
+    const { tx, rx } = sim.cam;
+    const now = sim.time;
+    const sc = sim.scenario;
+    const H = sim.history;
+    const xAt = (id, t) => {
+      const a = H.x[id];
+      return a ? a[Math.min(a.length - 1, Math.max(0, Math.round(t / sc.timeStep)))] : null;
+    };
+    const [, cy] = S(view, 0, 0);
+    const top = cy - laneHalf(view) - 4;
+    // first index whose value is >= v in a sorted column
+    const lower = (col, n, v) => { let a = 0; let b = n; while (a < b) { const m = (a + b) >> 1; if (col[m] < v) a = m + 1; else b = m; } return a; };
+    ctx.strokeStyle = c.cam;
+    ctx.fillStyle = c.cam;
+    ctx.lineWidth = 1;
+    // sends
+    for (let i = lower(tx.c.t, tx.n, now - CAM_WAVE); i < tx.n && tx.c.t[i] <= now + 1e-9; i++) {
+      const age = now - tx.c.t[i];
+      const xs = xAt(tx.c.from[i], tx.c.t[i]);
+      if (xs === null) continue;
+      ctx.globalAlpha = (tx.c.from[i] === selectedId ? 0.8 : 0.4) * (1 - age / CAM_WAVE);
+      ctx.beginPath();
+      ctx.arc(S(view, xs, 0)[0], cy, Math.max(3, (age / CAM_WAVE) * sc.range * view.ppm), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // copies: arrivals within the blink, losses within their cross time (copies are stored in sending order)
+    const span = sc.latency + sc.jitter + Math.max(CAM_BLINK, CAM_LOST);
+    for (let j = lower(rx.c.tx, rx.n, lower(tx.c.t, tx.n, now - span)); j < rx.n; j++) {
+      const i = rx.c.tx[j];
+      if (tx.c.t[i] > now + 1e-9) break;
+      const lost = rx.c.lost[j] === 1;
+      const age = now - (lost ? tx.c.t[i] : rx.c.arrives[j]);
+      if (age < -1e-9 || age >= (lost ? CAM_LOST : CAM_BLINK)) continue;
+      const to = rx.c.to[j];
+      const xr = xAt(to, Math.min(now, rx.c.arrives[j]));
+      if (xr === null) continue;
+      const [bx] = S(view, xr, 0);
+      const k = Math.max(0, age) / (lost ? CAM_LOST : CAM_BLINK);
+      if (tx.c.from[i] === selectedId) {
+        const [ax] = S(view, xAt(tx.c.from[i], tx.c.t[i]), 0);
+        ctx.globalAlpha = 0.6 * (1 - k);
+        ctx.strokeStyle = lost ? c.danger : c.cam;
+        ctx.beginPath(); ctx.moveTo(ax, top); ctx.lineTo(bx, top); ctx.stroke();
+      }
+      ctx.globalAlpha = 1 - k;
+      if (lost) {
+        ctx.strokeStyle = c.danger;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(bx - 3, top - 9); ctx.lineTo(bx + 3, top - 3); ctx.moveTo(bx + 3, top - 9); ctx.lineTo(bx - 3, top - 3); ctx.stroke();
+        ctx.lineWidth = 1;
+      } else {
+        ctx.beginPath(); ctx.arc(bx, top - 6, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = c.cam;
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // Handle at the end of the road (drag to change the road length in setup).
   function roadEnd(view, sim) {
     const [x, cy] = S(view, sim.scenario.roadLength, 0);
@@ -171,7 +236,7 @@ export function createRenderer(canvas) {
       bg: css('--viewport'), gridMinor: css('--grid-minor'), gridMajor: css('--grid-major'),
       road: css('--road'), roadLine: css('--road-line'), vehicle: css('--vehicle'), nose: css('--vehicle-nose'),
       select: css('--select'), link: css('--link'), range: css('--range'), rangeEdge: css('--range-edge'),
-      text: css('--text'), muted: css('--muted'), danger: css('--danger'), accent: css('--accent'),
+      text: css('--text'), muted: css('--muted'), danger: css('--danger'), accent: css('--accent'), cam: css('--cam'),
     };
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, w, h);
@@ -270,6 +335,7 @@ export function createRenderer(canvas) {
       }
     }
 
+    if (overlays.cam && sim.cam?.tx.n) drawCams(sim, view, c, selectedId);
     if (overlays.messages && sim.messages?.length) drawMessages(sim, view, c);
 
     // road end handle
