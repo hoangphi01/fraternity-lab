@@ -108,6 +108,9 @@ svg.lucide { width: 16px; height: 16px; flex: none; }
 .top-actions { margin-left: 16px; }
 #btn-examples { background: transparent; }
 #status { flex: none; font-variant-numeric: tabular-nums; }
+.badge { flex: none; height: 18px; padding: 0 6px; gap: 4px; font-size: 11px; background: transparent; color: var(--accent); }
+.badge svg.lucide { width: 13px; height: 13px; }
+.badge.fail { color: var(--danger); font-weight: 600; }
 #statusbar .hints { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #statusbar .spacer { flex: 0 0 8px; }
 

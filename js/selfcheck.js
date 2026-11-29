@@ -1,0 +1,78 @@
+// Self-check: the core against answers that can be calculated by hand. Runs on page load (a few ms)
+// and in the tests. Each case: name, formula (where the expected value comes from), expected value,
+// tolerance, and a run() that computes the actual value with the core.
+import { Simulation, defaultScenario, speedAt } from './sim.js';
+import { SILENT_LOG } from './log.js';
+import { computeMetrics } from './metrics.js';
+
+function run(scenario, tMax = 300) {
+  const sim = new Simulation(scenario, SILENT_LOG);
+  while (!sim.finished && sim.time < tMax) sim.step();
+  return sim;
+}
+const road = (timeStep, vehicles) => ({ roadLength: 500, timeStep, range: 300, vehicles });
+const veh = (id, x, speed, targetSpeed = speed, accel = 2) => ({ id, x, speed, targetSpeed, accel });
+// the largest deviation over several time steps
+const worst = (dts, f, expected) => Math.max(...dts.map((dt) => Math.abs(f(dt) - expected)));
+
+export const CASES = [
+  {
+    name: 'Stopping distance',
+    formula: 'v² / 2a = 20² / (2·5) = 40 m (dt 0.05, 0.3, 0.7 s)',
+    expected: 0, tolerance: 1e-6, unit: 'm deviation',
+    run: () => worst([0.05, 0.3, 0.7], (dt) => run(road(dt, [veh(1, 0, 20, 0, 5)])).vehicles[0].x, 40),
+  },
+  {
+    name: 'Collision at constant speeds',
+    formula: 'gap / closing speed = (100 − 4.9 − 50) / (20 − 10) = 4.51 s (dt 0.05, 0.3, 1 s)',
+    expected: 0, tolerance: 1e-6, unit: 's deviation',
+    run: () => worst([0.05, 0.3, 1], (dt) => run(road(dt, [veh(1, 100, 10), veh(2, 50, 20)])).collisions[0]?.t ?? Infinity, 4.51),
+  },
+  {
+    name: 'Collision with a braking lead',
+    formula: 'lead stops at 140 m after 4 s; follower reaches 135.1 m at 85.1 / 20 = 4.255 s (dt 0.3, 0.07, 0.01 s)',
+    expected: 0, tolerance: 1e-3, unit: 's deviation',
+    run: () => worst([0.3, 0.07, 0.01], (dt) => run(road(dt, [veh(1, 100, 20, 0, 5), veh(2, 50, 20)])).collisions[0]?.t ?? Infinity, 4.255),
+  },
+  {
+    name: 'No pass-through at a large time step',
+    formula: '(110 − 4.9 − 50) / 70 = 0.787 s at dt = 1 s',
+    expected: 55.1 / 70, tolerance: 1e-3, unit: 's',
+    run: () => run(road(1, [veh(1, 110, 0), veh(2, 50, 70)])).collisions[0]?.t ?? Infinity,
+  },
+  {
+    name: 'Safe following keeps its gap',
+    formula: 'equal speeds: min gap = 120 − 4.9 − 80 = 35.1 m, no collision',
+    expected: 35.1, tolerance: 1e-9, unit: 'm',
+    run: () => {
+      const m = computeMetrics(run(road(0.05, [veh(1, 120, 20), veh(2, 80, 20)])));
+      return m.collisions.length ? -1 : m.minGap.value;
+    },
+  },
+  {
+    name: 'Speed profile follows the points',
+    formula: 'speed at the position = linear interpolation of (60 m, 15 m/s) → (177 m, 25 m/s)',
+    expected: 0, tolerance: 0.1, unit: 'm/s deviation',
+    run: () => {
+      const profile = [{ s: 177, v: 25 }, { s: 300, v: 5 }];
+      const sim = new Simulation(road(0.05, [{ ...veh(1, 60, 15), profile }]), SILENT_LOG);
+      while (sim.vehicles[0].x < 126.5) sim.step();
+      return Math.abs(sim.vehicles[0].speed - speedAt({ speed: 15, profile }, 60, sim.vehicles[0].x));
+    },
+  },
+  {
+    name: 'Deterministic',
+    formula: 'the same scenario twice gives the same history',
+    expected: 1, tolerance: 0, unit: '',
+    run: () => Number(JSON.stringify(run(defaultScenario()).history) === JSON.stringify(run(defaultScenario()).history)),
+  },
+];
+
+export function runSelfCheck() {
+  return CASES.map((c) => {
+    let actual;
+    try { actual = c.run(); } catch (e) { actual = NaN; }
+    return { name: c.name, formula: c.formula, expected: c.expected, actual, tolerance: c.tolerance, unit: c.unit,
+      ok: Number.isFinite(actual) && Math.abs(actual - c.expected) <= c.tolerance };
+  });
+}

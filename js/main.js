@@ -16,6 +16,7 @@ import { parseScenario, serializeScenario, encodeHash, decodeHash } from './scen
 import { EXAMPLES } from './examples.js';
 import { TOOL_VERSION, sameMinor } from './version.js';
 import { stampLine, withStamp } from './stamp.js';
+import { runSelfCheck } from './selfcheck.js';
 import { toCSV } from './metrics.js';
 import { createResults } from './ui/results.js';
 import { createConsole } from './ui/console.js';
@@ -457,6 +458,21 @@ try {
   }
 } catch (e) {
   showError('Cannot load the scenario from the link', e);
+}
+
+// self-check: the model against hand-calculated answers, shown in the status bar
+{
+  const checks = runSelfCheck();
+  const passed = checks.filter((c) => c.ok).length;
+  const badge = $('selfcheck');
+  badge.classList.toggle('fail', passed < checks.length);
+  badge.innerHTML = `<i data-lucide="${passed === checks.length ? 'circle-check' : 'circle-x'}"></i> Self-check ${passed}/${checks.length}`;
+  badge.onclick = () => openDialog({
+    icon: passed === checks.length ? 'circle-check' : 'triangle-alert',
+    title: `Self-check ${passed}/${checks.length}`,
+    text: checks.map((c) => `${c.ok ? '✓' : '✗'} ${c.name}\n   ${c.formula}\n   got ${Number.isFinite(c.actual) ? Number(c.actual.toPrecision(6)) : c.actual}${c.unit ? ` ${c.unit}` : ''}, tolerance ${c.tolerance}`).join('\n\n'),
+  });
+  if (passed < checks.length) log.add(0, 'SIM', `self-check failed: ${checks.filter((c) => !c.ok).map((c) => c.name).join(', ')}`);
 }
 
 // desktop tool: tell phone and tablet users once
