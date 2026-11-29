@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a drag that never ended
+- **What:** moving the mouse over the splitter (or the header of the floating chart) resized or moved it without any button pressed.
+- **Why:** each widget removed its pointermove listener only on pointerup. When the release was not seen (released outside the window, tab switch, pointer capture lost), the listener stayed, and every later move over the element dragged it.
+- **Rule:** all drags use `js/ui/drag.js`: it ends on pointerup, pointercancel, lostpointercapture, and on any move with no button pressed. Tested by dropping the capture in the middle of a drag.
+
+## 2026-11-29: labels pushed out of the chart
+- **What:** with two speed lines ending at the same value, the end labels were spread upwards above the plot and cut by the panel header.
+- **Rule:** after spreading labels, move the whole stack back inside the plot.
+
 ## 2026-11-29: real logs are not synthetic logs
 - **What:** the import passed every synthetic test, then gave a meaningless model on a real simulator log: speeds jumped by ±2–5 m/s, a short slowdown was taken as an emergency brake, and vehicles started from standstill at different times.
 - **Why:** sample intervals vary (0.084–0.118 s), so differences amplify the noise; a threshold on deceleration alone also catches short dips; Unix timestamps near 1.8e9 lose precision in a double.

@@ -2,6 +2,7 @@
 // The value is always clamped to [min, max] and rounded to `step`; decimals use a dot.
 
 import { decimalsOf, normalize } from '../numbers.js';
+import { startDrag } from './drag.js';
 
 export { decimalsOf, normalize };
 
@@ -49,22 +50,19 @@ export function createNumField({ label, unit, min, max, step, value, onChange })
     const startX = e.clientX;
     const startValue = current;
     let dragged = false;
-    el.setPointerCapture(e.pointerId);
-    const move = (ev) => {
-      const dx = ev.clientX - startX;
-      if (!dragged && Math.abs(dx) < 3) return;
-      dragged = true;
-      el.classList.add('dragging');
-      commit(startValue + Math.round(dx / DRAG_PX_PER_STEP) * step);
-    };
-    const up = () => {
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.classList.remove('dragging');
-      if (!dragged) edit();
-    };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
+    startDrag(el, e, {
+      move: (ev) => {
+        const dx = ev.clientX - startX;
+        if (!dragged && Math.abs(dx) < 3) return;
+        dragged = true;
+        el.classList.add('dragging');
+        commit(startValue + Math.round(dx / DRAG_PX_PER_STEP) * step);
+      },
+      end: () => {
+        el.classList.remove('dragging');
+        if (!dragged) edit();
+      },
+    });
   });
 
   el.addEventListener('keydown', (e) => {

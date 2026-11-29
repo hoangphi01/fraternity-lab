@@ -91,6 +91,9 @@ export function createSpeedChart(canvas, { getSim, getSelected }) {
     for (let i = 1; i < labels.length; i++) {
       if (Math.abs(labels[i].x - labels[i - 1].x) < 24) labels[i].y = Math.min(labels[i].y, labels[i - 1].y - 11);
     }
+    // keep the stack inside the plot: if it went above the top, move it down (it may then cover the lines a bit)
+    const top = Math.min(...labels.map((l) => l.y));
+    if (labels.length && top < PAD.t + 9) for (const l of labels) l.y += PAD.t + 9 - top;
     ctx.textAlign = 'left';
     for (const { s, x, y } of labels) {
       ctx.fillStyle = s.id === sel ? c.sel : c.muted;

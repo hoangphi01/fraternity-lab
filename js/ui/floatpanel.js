@@ -1,6 +1,8 @@
 // Floating panel inside an area: drag by its header, resize from the bottom-right corner,
 // stays inside its parent, position and size remembered. Reused by every floating panel.
 
+import { startDrag } from './drag.js';
+
 const KEY = 'v2x-lab-floats';
 const MIN_W = 220;
 const MIN_H = 120;
@@ -46,23 +48,19 @@ export function initFloatPanel(panel) {
     e.preventDefault();
     e.stopPropagation();
     const start = { x: e.clientX, y: e.clientY, l: panel.offsetLeft, t: panel.offsetTop, w: panel.offsetWidth, h: panel.offsetHeight };
-    const target = e.currentTarget;
-    target.setPointerCapture(e.pointerId);
     panel.classList.add('dragging');
-    const move = (ev) => {
-      const dx = ev.clientX - start.x;
-      const dy = ev.clientY - start.y;
-      if (resize) place(start.l, start.t, start.w + dx, start.h + dy);
-      else place(start.l + dx, start.t + dy, start.w, start.h);
-    };
-    const up = () => {
-      target.removeEventListener('pointermove', move);
-      target.removeEventListener('pointerup', up);
-      panel.classList.remove('dragging');
-      remember();
-    };
-    target.addEventListener('pointermove', move);
-    target.addEventListener('pointerup', up);
+    startDrag(e.currentTarget, e, {
+      move: (ev) => {
+        const dx = ev.clientX - start.x;
+        const dy = ev.clientY - start.y;
+        if (resize) place(start.l, start.t, start.w + dx, start.h + dy);
+        else place(start.l + dx, start.t + dy, start.w, start.h);
+      },
+      end: () => {
+        panel.classList.remove('dragging');
+        remember();
+      },
+    });
   }
 
   header.addEventListener('pointerdown', (e) => drag(e, false));

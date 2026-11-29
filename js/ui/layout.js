@@ -1,5 +1,7 @@
 // Resizable areas: drag a splitter to resize the area named in data-target. Sizes are remembered.
 
+import { startDrag } from './drag.js';
+
 const KEY = 'v2x-lab-layout';
 
 export function initLayout(onResize) {
@@ -14,8 +16,8 @@ export function initLayout(onResize) {
     if (saved[target.id]) target.style[dim] = `${Math.max(min, saved[target.id])}px`;
 
     s.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       e.preventDefault();
-      s.setPointerCapture(e.pointerId);
       s.classList.add('active');
       const move = (ev) => {
         const r = target.getBoundingClientRect();
@@ -28,14 +30,13 @@ export function initLayout(onResize) {
         saved[target.id] = size;
         onResize();
       };
-      const up = () => {
-        s.removeEventListener('pointermove', move);
-        s.removeEventListener('pointerup', up);
-        s.classList.remove('active');
-        try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* storage blocked */ }
-      };
-      s.addEventListener('pointermove', move);
-      s.addEventListener('pointerup', up);
+      startDrag(s, e, {
+        move,
+        end: () => {
+          s.classList.remove('active');
+          try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (err) { /* storage blocked */ }
+        },
+      });
     });
   }
 }

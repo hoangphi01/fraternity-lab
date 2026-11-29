@@ -73,6 +73,7 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
 
   canvas.addEventListener('pointermove', (e) => {
     const [sx, sy] = local(e);
+    if (drag && e.buttons === 0) { end(); return; } // the release was never seen: do not keep dragging
     if (!drag) {
       if (!isLocked() && renderer.hitPoint(getSim(), view, getSelected(), sx, sy) >= 0) { canvas.style.cursor = 'ew-resize'; return; }
       const id = renderer.hit(getSim(), view, sx, sy);
@@ -114,6 +115,7 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('lostpointercapture', end);
   canvas.addEventListener('pointerleave', () => {
     if (!drag && hoverId !== null) { hoverId = null; redraw(); }
   });
