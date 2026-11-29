@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: indentation made of spaces
+- **What:** in the self-check dialog, wrapped lines started at the left edge while their first line was indented, so the text looked ragged; numbers like `8.52651e-14` and "got 1, tolerance 0" were hard to read.
+- **Why:** the dialog showed plain text with `white-space: pre-wrap`, indented by spaces; spaces only indent the first line.
+- **Rule:** structure in HTML (a mark column and an indented block), not in spaces; format numbers for people.
+
 ## 2026-11-29: a test that never ended
 - **What:** a new seek test hung until it was stopped after 2 minutes.
 - **Why:** the test stepped `while (sim.time < 6)`, but the run finished at about 5.35 s; after that `step()` does nothing and time stops, so the loop never ended.

@@ -72,6 +72,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - **Number fields** (`js/ui/numfield.js`): 22 px high, label left, value and unit right; drag sideways to change (4 px per step), click to type, ‹ › on hover, arrow keys when focused. Values are clamped to min/max, rounded to the step and always shown with a dot.
 - **Context menus** (`js/ui/contextmenu.js`): min 200 px wide, `--header` background, radius 6 px, shadow; a muted title naming the object, items 26 px with icon, label and shortcut on the right, separators between groups; disabled items stay visible. Order: view actions, then edit actions, then Delete last.
 - **Toggle and choice fields** (`js/ui/fields.js`): same height and look as number fields; label left, switch or select right; disabled the same way.
+- **Dialogs** (`js/ui/dialog.js`): never indent with spaces in text (wrapped lines lose the indentation); for lists pass `content` (DOM) with a mark column and block-indented details. Small numbers are shown short (`8.5e-14`), pass/fail checks as "as expected".
 - **Dialogs** (`js/ui/dialog.js`): one modal style for every message; icon + title, muted text, buttons right; the primary button is blue; Escape closes.
 - **Floating panels** (`js/ui/floatpanel.js`): header drags the panel, the corner grip resizes it; always inside their area; position remembered.
 - **Tables** (`table.data`): numbers right-aligned with tabular digits, first column left; a row with a collision in `--danger`.

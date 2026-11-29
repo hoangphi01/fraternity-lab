@@ -415,4 +415,13 @@ button:focus-visible, select:focus-visible, .numfield:focus-visible { outline: 2
 .dialog-text { margin: 10px 0 14px; color: var(--muted); white-space: pre-wrap; word-break: break-word; user-select: text; }
 .dialog footer { display: flex; justify-content: flex-end; gap: 6px; }
 button.primary { background: var(--accent); color: #ffffff; }
+.dialog { max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.dialog-body { overflow-y: auto; white-space: normal; }
+.check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.check-list li { display: grid; grid-template-columns: 16px 1fr; column-gap: 6px; }
+.check-list .mark { color: var(--accent); font-weight: 600; }
+.check-list li.fail .mark, .check-list li.fail .name { color: var(--danger); }
+.check-list .name { color: var(--text); }
+.check-list .detail { color: var(--muted); }
+.check-list .result { font-variant-numeric: tabular-nums; }
 button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.1); }

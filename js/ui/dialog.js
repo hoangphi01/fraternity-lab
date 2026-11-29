@@ -1,7 +1,8 @@
 // Modal dialog, reused for every message: title with icon, text, buttons.
-// openDialog({ icon, title, text, buttons: [{ label, primary, action }] }) -> close()
+// openDialog({ icon, title, text | content, buttons: [{ label, primary, action }] }) -> close()
+// `content` (a DOM node) is for structured messages: lists with real indentation instead of spaces.
 
-export function openDialog({ icon = 'info', title, text, buttons = [{ label: 'OK', primary: true }] }) {
+export function openDialog({ icon = 'info', title, text, content, buttons = [{ label: 'OK', primary: true }] }) {
   const back = document.createElement('div');
   back.className = 'dialog-back';
   back.innerHTML = `
@@ -11,7 +12,15 @@ export function openDialog({ icon = 'info', title, text, buttons = [{ label: 'OK
       <footer></footer>
     </div>`;
   back.querySelector('.dialog-title').textContent = title;
-  back.querySelector('.dialog-text').textContent = text;
+  const body = back.querySelector('.dialog-text');
+  if (content) {
+    const box = document.createElement('div');
+    box.className = 'dialog-text dialog-body';
+    box.appendChild(content);
+    body.replaceWith(box);
+  } else {
+    body.textContent = text;
+  }
   const close = () => {
     back.remove();
     document.removeEventListener('keydown', onKey, true);

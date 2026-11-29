@@ -518,11 +518,25 @@ try {
   const badge = $('selfcheck');
   badge.classList.toggle('fail', passed < checks.length);
   badge.innerHTML = `<i data-lucide="${passed === checks.length ? 'circle-check' : 'circle-x'}"></i> Self-check ${passed}/${checks.length}`;
-  badge.onclick = () => openDialog({
-    icon: passed === checks.length ? 'circle-check' : 'triangle-alert',
-    title: `Self-check ${passed}/${checks.length}`,
-    text: checks.map((c) => `${c.ok ? '✓' : '✗'} ${c.name}\n   ${c.formula}\n   got ${Number.isFinite(c.actual) ? Number(c.actual.toPrecision(6)) : c.actual}${c.unit ? ` ${c.unit}` : ''}, tolerance ${c.tolerance}`).join('\n\n'),
-  });
+  // one block per case: mark, name, then the formula and the result indented as a block
+  const fmt = (v) => (!Number.isFinite(v) ? String(v) : v !== 0 && Math.abs(v) < 1e-3 ? v.toExponential(1) : String(Number(v.toPrecision(6))));
+  badge.onclick = () => {
+    const list = document.createElement('ul');
+    list.className = 'check-list';
+    for (const c of checks) {
+      const li = document.createElement('li');
+      li.className = c.ok ? 'ok' : 'fail';
+      li.innerHTML = '<span class="mark"></span><div><div class="name"></div><div class="detail"></div><div class="detail result"></div></div>';
+      li.querySelector('.mark').textContent = c.ok ? '✓' : '✗';
+      li.querySelector('.name').textContent = c.name;
+      li.querySelector('.detail').textContent = c.formula;
+      li.querySelector('.result').textContent = c.tolerance === 0 && c.expected === 1
+        ? (c.ok ? 'as expected' : 'not as expected')
+        : `got ${fmt(c.actual)}${c.unit ? ` ${c.unit}` : ''} (tolerance ${fmt(c.tolerance)})`;
+      list.appendChild(li);
+    }
+    openDialog({ icon: passed === checks.length ? 'circle-check' : 'triangle-alert', title: `Self-check ${passed}/${checks.length}`, content: list });
+  };
   if (passed < checks.length) log.add(0, 'SIM', `self-check failed: ${checks.filter((c) => !c.ok).map((c) => c.name).join(', ')}`);
 }
 
