@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: an event passed as an argument
+- **What:** after `draw()` learned an optional export target (`draw({ ctx, w, h })`), the handler `select.onchange = draw` would have passed the change event as that target and drawn into nothing.
+- **Why:** DOM handlers call the function with the event; a function used as a handler must not take an optional argument with another meaning.
+- **Rule:** wrap handlers (`onchange = () => draw()`) whenever the function has parameters; grep for `= draw` after changing a signature.
+
+## 2026-11-29: a figure sized like the panel
+- **What:** the first exported speed figure was as small as the panel on screen (about 360 px), so the stamp line was cut at the right edge, and the axis had no unit (the unit was only in the panel header).
+- **Why:** the export copied the on-screen size; the header is HTML and is not part of the canvas.
+- **Rule:** figures have a fixed paper size and carry their title with the unit; the stamp shrinks to fit and is checked in the rendered file.
+
 ## 2026-11-29: a refresh that showed the old version
 - **What:** after a push, a normal refresh could still show the previous version; only Cmd+Shift+R helped.
 - **Why:** GitHub Pages sends `cache-control: max-age=600`, so the browser keeps every file for 10 minutes without asking; a reload can even mix old and new modules.

@@ -15,7 +15,7 @@ export function niceMax(v) {
 }
 
 export function createSpeedChart(canvas, { getSim, getSelected }) {
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d'); // swapped for an export target while exporting
   let w = 0;
   let h = 0;
   let hoverX = null;
@@ -50,7 +50,15 @@ export function createSpeedChart(canvas, { getSim, getSelected }) {
     return plannedSeries;
   }
 
-  function draw() {
+  // draw(): on the canvas; draw({ ctx, w, h }): into an export target (SVG context or off-screen canvas)
+  function draw(target) {
+    if (!target) { render(); return; }
+    const saved = [ctx, w, h, hoverX];
+    [ctx, w, h, hoverX] = [target.ctx, target.w, target.h, null];
+    try { render(); } finally { [ctx, w, h, hoverX] = saved; }
+  }
+
+  function render() {
     if (!w) return;
     const sim = getSim();
     const sel = getSelected();
@@ -137,5 +145,5 @@ export function createSpeedChart(canvas, { getSim, getSelected }) {
     }
   }
 
-  return { resize, draw };
+  return { resize, draw, size: () => [w, h] };
 }

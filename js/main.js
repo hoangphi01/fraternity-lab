@@ -25,6 +25,7 @@ import { scenarioId } from './stamp.js';
 import { createConsole } from './ui/console.js';
 import { createSweepView } from './ui/sweepview.js';
 import { seekTo } from './seek.js';
+import { exportFigure } from './ui/export.js';
 import { startUpdater, justUpdated } from './updater.js';
 import { createCommands } from './commands.js';
 
@@ -439,8 +440,20 @@ $('btn-share').onclick = async () => {
 
 // ---------- command window and sweep ----------
 
+// SVG or PNG of a chart, with the stamp of the current result
+function figureMenu(button, { draw, w, h, title, name }) {
+  const r = button.getBoundingClientRect();
+  const go = (format) => exportFigure({ draw, w, h, title, stamp: stampLine(sim.scenario), name: `v2x-lab-${name}-${fileStamp()}`, format });
+  openMenu(r.left, r.bottom + 4, [
+    { title: 'Export figure (colours of the current theme)' },
+    { label: 'SVG (vector, for papers)', icon: 'image-down', action: () => go('svg') },
+    { label: 'PNG (2×)', icon: 'image', action: () => go('png') },
+  ]);
+}
+
 const sweepView = createSweepView($('sweep'), {
   getScenario: () => scenario,
+  onExportImage: (button, fig) => figureMenu(button, fig),
   onExportCSV: (text) => downloadText(`v2x-lab-sweep-${fileStamp()}.csv`, withStamp(text, scenario), 'text/csv'),
 });
 
@@ -495,6 +508,10 @@ document.addEventListener('keydown', (e) => {
 // ---------- start ----------
 
 initFloatPanel($('speed-box'));
+$('btn-speed-export').onclick = (e) => {
+  e.stopPropagation();
+  figureMenu(e.currentTarget, { draw: (t) => speedChart.draw(t), w: 800, h: 400, title: 'Speed (m/s)', name: 'speed' });
+};
 
 const updated = justUpdated(); // set when this load comes from the updater
 try {

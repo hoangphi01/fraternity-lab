@@ -1,5 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.11.0",
   "files": [
     "css/style.css",
     "index.html",
@@ -29,6 +29,7 @@
     "js/ui/dialog.js",
     "js/ui/download.js",
     "js/ui/drag.js",
+    "js/ui/export.js",
     "js/ui/fields.js",
     "js/ui/floatpanel.js",
     "js/ui/layout.js",
@@ -38,6 +39,7 @@
     "js/ui/properties.js",
     "js/ui/results.js",
     "js/ui/speedchart.js",
+    "js/ui/svgctx.js",
     "js/ui/sweepview.js",
     "js/ui/timeline.js",
     "js/ui/viewport.js",

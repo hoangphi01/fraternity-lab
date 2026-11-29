@@ -26,6 +26,7 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Recorded runs:** open a simulator position log (`.csv`: `host_timestamp,ros_domain_id,x,y,z`); vehicles are projected on the lane axis, speeds come from local fits, emergency brakes are detected, and a model scenario is derived. Results compares the recording with the model and shows what sensor-only drivers and EEBL would have done. The file is read in the browser only.
 - **Parameter sweep:** 1D (one parameter, line chart) or 2D (two parameters, heatmap). A 2D cell runs the scenario with sensor-only drivers and with EEBL, over several seeds when the channel is random (mean ± 95 % interval); it runs in a Web Worker and can be stopped; export as CSV.
 - **Timeline seek:** click or drag the timeline, or press ← / →, to move the run to any time (backward seeks replay the deterministic run).
+- **Figures for papers:** the speed chart and the sweep charts export as SVG (vector) or PNG (2×), with a fixed paper size and the stamp written below the chart. Colours follow the current theme: switch to Light for a white background.
 - **Log** with simulation time and local wall-clock time, exportable as `.txt`.
 - **Self-check:** on every load the model is checked against hand-calculated answers (stopping distance, collision times at several time steps, no pass-through, safe following, speed profile, determinism); the badge in the status bar shows the result and each formula.
 - **Stamps:** every result and export shows the tool version, a scenario id and the time step; links remember the version that made them and warn when it differs.
@@ -76,7 +77,7 @@ js/camera.js             world <-> screen transform (pure)
 js/render.js             draws the viewport
 js/ui/*.js               editors and widgets: viewport, outliner, properties, number field, timeline,
                          speed chart, results, console, sweep view, plot axes, context menu, dialog,
-                         floating panel, layout, download
+                         floating panel, layout, download, SVG context, figure export
 js/main.js               wiring: selection, run loop, keyboard, theme
 test/                    tests (Node.js)
 tools/make-version.mjs   writes version.json (version + file list) for the updater

@@ -23,7 +23,7 @@ const METRICS_2D = [
 const PAD = { l: 40, r: 16, t: 12, b: 18 };
 const NUMERIC = PARAMS.filter((p) => !p.type); // only numbers can be swept
 
-export function createSweepView(root, { getScenario, onExportCSV }) {
+export function createSweepView(root, { getScenario, onExportCSV, onExportImage }) {
   root.innerHTML = `
     <div class="sweep-form">
       <select class="sw-mode" title="Sweep type"><option value="1">1D sweep</option><option value="2">2D sweep</option></select>
@@ -33,12 +33,13 @@ export function createSweepView(root, { getScenario, onExportCSV }) {
       <select class="sw-metric" title="Metric"></select>
       <button class="sw-run primary"><i data-lucide="flask-conical"></i> Run sweep</button>
       <button class="sw-csv icon-btn" title="Export sweep as .csv" disabled><i data-lucide="sheet"></i></button>
+      <button class="sw-img icon-btn" title="Export the chart as a figure (SVG or PNG)" disabled><i data-lucide="image-down"></i></button>
       <span class="sw-msg hint"></span>
     </div>
     <div class="sweep-body"><canvas class="sw-chart"></canvas><div class="sw-table scroll"></div></div>`;
   const $ = (s) => root.querySelector(s);
   const canvas = $('.sw-chart');
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d'); // swapped for an export target while exporting
   let optionsKey = null;
   const ranges = { x: { from: 0, to: 0, step: 1 }, y: { from: 0, to: 0, step: 1 } };
   let seeds = 1;
@@ -112,6 +113,7 @@ export function createSweepView(root, { getScenario, onExportCSV }) {
   // ---------- 1D ----------
   function show(param, rows) {
     last = { kind: 1, param, rows };
+    $('.sw-img').disabled = false;
     // the form shows the parameter and range of the sweep on screen (it may come from the command window)
     syncOptions();
     if (is2D()) { $('.sw-mode').value = '1'; fillMetrics(); }
@@ -138,6 +140,7 @@ export function createSweepView(root, { getScenario, onExportCSV }) {
   // ---------- 2D ----------
   function show2D(grid) {
     last = { kind: 2, grid };
+    $('.sw-img').disabled = false;
     $('.sw-csv').disabled = false;
     $('.sw-msg').textContent = `${grid.xs.length} × ${grid.ys.length} cells × ${grid.seeds} seed${grid.seeds > 1 ? 's' : ''} × 2 modes`;
     $('.sw-table').innerHTML = '';
@@ -174,15 +177,24 @@ export function createSweepView(root, { getScenario, onExportCSV }) {
   }
 
   // ---------- drawing ----------
-  function draw() {
+  // draw(): on the canvas; draw({ ctx, w, h }): into an export target
+  function draw(target) {
+    if (target) {
+      const saved = [ctx, hover];
+      [ctx, hover] = [target.ctx, null];
+      try { paint(target.w, target.h); } finally { [ctx, hover] = saved; }
+      return;
+    }
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
     if (!rect.width) return;
     canvas.width = Math.round(rect.width * dpr);
     canvas.height = Math.round(rect.height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const w = rect.width;
-    const h = rect.height;
+    paint(rect.width, rect.height);
+  }
+
+  function paint(w, h) {
     ctx.clearRect(0, 0, w, h);
     const css = (n) => getComputedStyle(canvas).getPropertyValue(n).trim();
     const c = { grid: css('--border'), muted: css('--muted'), accent: css('--accent'), danger: css('--danger'), text: css('--text'), field: css('--field'), bg: css('--panel') };
@@ -305,7 +317,7 @@ export function createSweepView(root, { getScenario, onExportCSV }) {
   $('.sw-mode').onchange = () => { fillMetrics(); draw(); };
   $('.sw-param').onchange = () => buildRange('x');
   $('.sw-param2').onchange = () => buildRange('y');
-  $('.sw-metric').onchange = draw;
+  $('.sw-metric').onchange = () => draw(); // not draw(event): an argument means an export target
   $('.sw-run').onclick = () => {
     if (worker) { worker.terminate(); worker = null; $('.sw-msg').textContent = 'stopped'; $('.sw-run').innerHTML = '<i data-lucide="flask-conical"></i> Run sweep'; lucide.createIcons(); return; }
     try {
@@ -327,7 +339,10 @@ export function createSweepView(root, { getScenario, onExportCSV }) {
       onExportCSV(lines.join('\n') + '\n');
     }
   };
-  new ResizeObserver(draw).observe(canvas);
+  $('.sw-img').onclick = (e) => {
+    onExportImage(e.currentTarget, { draw, w: 900, h: 480, name: last.kind === 1 ? 'sweep' : 'sweep-2d' }); // paper size
+  };
+  new ResizeObserver(() => draw()).observe(canvas);
 
   return { sync: syncOptions, show, show2D, draw };
 }

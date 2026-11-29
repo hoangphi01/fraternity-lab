@@ -102,6 +102,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 | dialog: info / error / desktop only | `info`, `triangle-alert`, `monitor` |
 | menu: frame selected / duplicate / brake to stop / add here | `focus`, `copy`, `circle-stop`, `map-pin-plus` |
 | record, export, clear | `circle-dot` (on) / `circle` (off), `download`, `eraser` |
+| export figure: button / SVG / PNG | `image-down`, `image-down`, `image` |
 | panel open | `chevron-down` (rotated when closed) |
 | app | `radio-tower` |
 | theme auto / light / dark | `sun-moon`, `sun`, `moon` |

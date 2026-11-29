@@ -25,7 +25,7 @@
 2. Write a test for the core behaviour in `test/`, run it, see it fail.
 3. Implement it in one block. Keep the rules of ARCHITECTURE.md.
 4. Run all tests: `for f in test/*.test.mjs; do node "$f"; done`.
-5. Serve the folder (`python3 -m http.server 8000`) and check it in a desktop browser, in light and dark theme. After any change to CSS or to a widget, run the style audit: `node tools/style-audit.mjs http://127.0.0.1:8000/` (needs Playwright with WebKit; see the file header). It must print `NO ISSUES`. Screenshots from a headless engine (Playwright with WebKit or Chromium) help to check every state.
+5. Serve the folder (`python3 -m http.server 8000`) and check it in a desktop browser, in light and dark theme. Figures for papers are exported in the Light theme (colours follow the current theme). After any change to CSS or to a widget, run the style audit: `node tools/style-audit.mjs http://127.0.0.1:8000/` (needs Playwright with WebKit; see the file header). It must print `NO ISSUES`. Screenshots from a headless engine (Playwright with WebKit or Chromium) help to check every state.
 6. When a model changes, add a self-check case (`js/selfcheck.js`) with a hand-calculated answer and the formula, checked at several time steps.
 7. Update README (features), PRD (milestone status) and LESSONS if you learned something.
 
