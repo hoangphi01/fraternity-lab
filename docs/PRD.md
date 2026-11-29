@@ -80,6 +80,11 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 ### Milestone 3: 2D sweeps (done, v0.7)
 - Grid of two parameters; each cell runs sensor-only and EEBL (paired difference "collisions avoided by EEBL"); N seeds with a 95 % interval when the channel is random; Web Worker with progress and stop; heatmap with legend and hover values; CSV.
 
+### Milestone 4: recorded runs (done, v0.8)
+- Import of simulator position logs (CSV) in the browser; lane axis from the driving direction; speeds from local linear fits; same metrics as model runs.
+- Derived model scenario (starts when every vehicle moves; speed profiles; detected emergency brakes); "Recorded run vs model" and what-if comparison in Results.
+- Validated on synthetic logs with known answers, and tried on a local simulator log (not in the repository): the emergency brake was found close to its configured time and deceleration, and the first contact of recording and model differed by about a second.
+
 ### Later
 - GeoNetworking forwarding of GeoBroadcast packets (SIMPLE and contention-based forwarding), after adding ETSI EN 302 636-4-1 as a source.
 - Pipeline inside one ITS station: ROS 2 topic → sender → ASN.1 structure → encoded bytes → GeoNetworking router → radio, and back.
@@ -119,6 +124,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F18 | EEBL warnings pass through a channel with latency, jitter and loss (seeded); with all three at 0 the results equal the run without a channel. |
 | F19 | EEBL warnings are DENMs following TS 103 831 v2.3.1 (repetition, validity, receiving table); brake lights are seen within a sensor range. |
 | F20 | A 2D sweep shows where EEBL helps: collisions avoided per cell, with intervals over seeds, without blocking the page. |
+| F21 | A recorded position log can be opened; its metrics, a derived model scenario and the recorded-vs-model comparison are shown; the file never leaves the browser. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

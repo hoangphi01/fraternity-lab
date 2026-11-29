@@ -27,9 +27,27 @@ function table(head, rows) {
   return t;
 }
 
-export function createResults(root, { getSim, getScenario, isPlaying, getStamp }) {
+export function createResults(root, { getSim, getScenario, isPlaying, getStamp, getRecording }) {
   let builtKey = null;
   let comparison = null; // { id, result } for the setup it was computed from
+
+  // Recorded run vs the model scenario derived from it (cross-check), and the what-if comparison
+  let recCache = null;
+  function recordingCard(rec) {
+    if (!recCache || recCache.id !== rec.id) recCache = { id: rec.id, c: rec.compare() };
+    const { recorded, model, whatIf } = recCache.c;
+    const box = el('div', 'compare');
+    box.appendChild(el('div', 'prop-title', `Recorded run vs model · ${rec.name}`));
+    box.appendChild(table(['', 'Recorded', 'Model (derived)'], [
+      ['Collision or contact', recorded.collision ? 'yes' : 'no', model.collisions ? `yes (${model.collisions})` : 'no'],
+      ['First contact (s)', f2(recorded.firstContactAt), f2(model.firstCollisionAt)],
+      ['Min gap (m)', f1(recorded.minGap), f1(model.minGap)],
+      ['Min TTC (s)', f2(recorded.minTTC), f2(model.minTTC)],
+    ]));
+    box.appendChild(el('p', 'hint', `Times on the model's base (the recording minus ${rec.offset.toFixed(1)} s). The model follows each vehicle with a 10-point speed profile and the detected emergency brakes; differences of about a second come from that approximation. Recorded min gap and TTC cover the whole log.`));
+    box.appendChild(el('p', 'verdict', `What if the drivers were people (reaction ${getScenario().vehicles[0]?.reactionTime ?? 1} s)? ${whatIf.verdict}.`));
+    return box;
+  }
 
   // A/B card: the setup scenario run with sensor-only drivers and with EEBL warnings
   function compareCard() {
@@ -64,6 +82,8 @@ export function createResults(root, { getSim, getScenario, isPlaying, getStamp }
     if (key === builtKey) return;
     builtKey = key;
     root.innerHTML = '';
+    const rec = getRecording && getRecording();
+    if (rec) root.appendChild(recordingCard(rec));
     root.appendChild(compareCard());
     lucide.createIcons();
     if (!sim.started) { root.appendChild(el('p', 'hint', 'Run or step the scenario to see the results of this run.')); return; }

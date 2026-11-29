@@ -22,6 +22,7 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Speed chart** (floating, movable, resizable): planned speeds in setup, recorded speeds during a run.
 - **Results:** collisions, minimum gap, minimum time to collision (TTC); export the run (t, x, v of every vehicle) as CSV.
 - **Command window:** `add(x, v)`, `set(id, key, value)`, `point(id, s, v)`, `run(10)`, `results`, `sweep(...)`, … (type `help`).
+- **Recorded runs:** open a simulator position log (`.csv`: `host_timestamp,ros_domain_id,x,y,z`); vehicles are projected on the lane axis, speeds come from local fits, emergency brakes are detected, and a model scenario is derived. Results compares the recording with the model and shows what sensor-only drivers and EEBL would have done. The file is read in the browser only.
 - **Parameter sweep:** 1D (one parameter, line chart) or 2D (two parameters, heatmap). A 2D cell runs the scenario with sensor-only drivers and with EEBL, over several seeds when the channel is random (mean ± 95 % interval); it runs in a Web Worker and can be stopped; export as CSV.
 - **Log** with simulation time and local wall-clock time, exportable as `.txt`.
 - **Self-check:** on every load the model is checked against hand-calculated answers (stopping distance, collision times at several time steps, no pass-through, safe following, speed profile, determinism); the badge in the status bar shows the result and each formula.
@@ -59,6 +60,7 @@ js/sweep.js              1D parameter sweeps (headless runs)
 js/sweep2d.js            2D sweeps: both modes per cell, seeds, intervals
 js/sweep-worker.js       Web Worker for 2D sweeps
 js/compare.js            sensor-only vs EEBL
+js/replay.js             recorded position logs: lane axis, speeds, metrics, derived scenario
 js/denm.js               DENM model (TS 103 831 v2.3.1)
 js/random.js             seeded random numbers
 js/selfcheck.js          self-check cases

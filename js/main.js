@@ -19,6 +19,8 @@ import { stampLine, withStamp } from './stamp.js';
 import { runSelfCheck } from './selfcheck.js';
 import { toCSV } from './metrics.js';
 import { createResults } from './ui/results.js';
+import { parsePositionsCSV, buildRecording, scenarioFromRecording, compareRecording } from './replay.js';
+import { scenarioId } from './stamp.js';
 import { createConsole } from './ui/console.js';
 import { createSweepView } from './ui/sweepview.js';
 import { createCommands } from './commands.js';
@@ -92,7 +94,10 @@ const outliner = createOutliner($('outliner'), {
 });
 
 const timeline = createTimeline($('timeline'), { getSim: () => sim });
-const results = createResults($('results'), { getSim: () => sim, getScenario: () => scenario, isPlaying: () => playing, getStamp: () => stampLine(sim.scenario) });
+const results = createResults($('results'), {
+  getSim: () => sim, getScenario: () => scenario, isPlaying: () => playing, getStamp: () => stampLine(sim.scenario),
+  getRecording: () => (recording && recording.id === scenarioId(scenario) ? { ...recording, compare: () => compareRecording(recording.rec, scenario, recording.offset) } : null),
+});
 const speedChart = createSpeedChart($('speed-chart'), { getSim: () => sim, getSelected: () => selectedId });
 new ResizeObserver(() => { speedChart.resize(); speedChart.draw(); }).observe($('speed-chart'));
 new ResizeObserver(() => { timeline.resize(); timeline.draw(); }).observe($('timeline'));
@@ -368,11 +373,34 @@ $('file-open').onchange = async (e) => {
   e.target.value = '';
   if (!file) return;
   try {
-    loadScenario(parseScenario(await file.text()), `file ${file.name}`);
+    if (/\.csv$/i.test(file.name)) importRecording(await file.text(), file.name);
+    else loadScenario(parseScenario(await file.text()), `file ${file.name}`);
   } catch (err) {
-    showError('Cannot open the scenario', err);
+    showError('Cannot open the file', err);
   }
 };
+
+// A recorded position log of the simulator: metrics of the recording, and a model scenario derived from it.
+// The file is read in this browser only.
+let recording = null; // { rec, offset, id, name }
+function importRecording(text, name) {
+  const rec = buildRecording(parsePositionsCSV(text));
+  const { scenario: derived, offset } = scenarioFromRecording(rec, { hardBrake: scenario.hardBrake });
+  const sc = parseScenario(JSON.stringify(derived)); // same validation as any file
+  loadScenario(sc, `recording ${name}`);
+  recording = { rec, offset, id: scenarioId(scenario), name };
+  const brakes = sc.vehicles.filter((v) => v.brakeEvent).map((v) => `V${v.id} at ${v.brakeAt} s (${v.brakeDecel} m/s²)`);
+  openDialog({
+    icon: 'file-input',
+    title: `Recording imported: ${rec.ids.length} vehicles`,
+    text: [
+      `${name}: ${rec.sim.time.toFixed(1)} s, sampled every ${rec.dt} s; lane axis (${rec.axis.map((a) => a.toFixed(3)).join(', ')}), points within ${rec.maxLateral.toFixed(2)} m of it.`,
+      `The model scenario starts at ${offset.toFixed(1)} s of the recording, when every vehicle drives at least 5 m/s; speeds follow speed profiles (10 points) of the recording.`,
+      `Emergency brakes found: ${brakes.length ? brakes.join(', ') : 'none'}.`,
+      'Compare the recording with the model in Results. The file stays on this computer; nothing is uploaded.',
+    ].join('\n\n'),
+  });
+}
 
 $('btn-save').onclick = () => downloadText(`v2x-lab-scenario-${fileStamp()}.json`, serializeScenario(scenario), 'application/json');
 

@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: real logs are not synthetic logs
+- **What:** the import passed every synthetic test, then gave a meaningless model on a real simulator log: speeds jumped by ±2–5 m/s, a short slowdown was taken as an emergency brake, and vehicles started from standstill at different times.
+- **Why:** sample intervals vary (0.084–0.118 s), so differences amplify the noise; a threshold on deceleration alone also catches short dips; Unix timestamps near 1.8e9 lose precision in a double.
+- **Rule:** try new importers on a real file early (locally, never committed); fit speeds over a window; define an event by its whole shape (here: hard deceleration that ends near a stop); keep timestamps relative; add each real-data failure as a synthetic test.
+
 ## 2026-11-29: a filter that let new kinds of parameters through
 - **What:** after toggles and choices were added to `PARAMS`, the sweep still listed every parameter that was "not a list", so it offered "V2X equipped" and "Reaction" as numbers to sweep.
 - **Rule:** select by what a feature needs (`!p.type`: numbers), not by excluding the kinds known at the time.
