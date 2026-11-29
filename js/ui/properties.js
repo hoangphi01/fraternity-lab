@@ -1,5 +1,6 @@
 // Properties editor: vertical tabs, collapsible panels, fields generated from PARAMS (js/sim.js).
 import { createNumField } from './numfield.js';
+import { createToggle, createChoice } from './fields.js';
 
 const TABS = [
   { id: 'scenario', icon: 'settings-2', title: 'Scenario' },
@@ -64,11 +65,12 @@ export function createProperties(root, { params, getTarget, getScenario, isLocke
           continue;
         }
         const max = typeof p.max === 'string' ? getScenario()[p.max] : p.max;
-        const field = createNumField({
-          label: p.label, unit: p.unit, min: p.min, max, step: p.step, value: obj[p.key],
-          onChange: (v) => onChange(p, v),
-        });
-        field.setDisabled(isLocked() || (p.disabledBy && obj[p.disabledBy]?.length > 0));
+        const field = p.type === 'toggle'
+          ? createToggle({ label: p.label, value: obj[p.key], onChange: (v) => onChange(p, v) })
+          : p.type === 'choice'
+            ? createChoice({ label: p.label, options: p.options, value: obj[p.key], onChange: (v) => onChange(p, v) })
+            : createNumField({ label: p.label, unit: p.unit, min: p.min, max, step: p.step, value: obj[p.key], onChange: (v) => onChange(p, v) });
+        field.setDisabled(isLocked() || (p.disabledBy && obj[p.disabledBy]?.length > 0) || (p.enabledBy && !obj[p.enabledBy]));
         pb.appendChild(field.el);
         if (p.note) {
           const n = document.createElement('p');
@@ -125,7 +127,8 @@ export function createProperties(root, { params, getTarget, getScenario, isLocke
   // Rebuild only when the structure changes (not every animation frame, and not while a field is dragged).
   function sync() {
     const v = getTarget('vehicle');
-    const key = [tab, v ? v.id : '-', isLocked(), tab === 'vehicle' ? getScenario().roadLength : '', v?.profile?.length ?? 0].join('|');
+    // fields that enable or disable other fields are part of the structure
+    const key = [tab, v ? v.id : '-', isLocked(), tab === 'vehicle' ? getScenario().roadLength : '', v?.profile?.length ?? 0, v?.brakeEvent].join('|');
     for (const b of tabsEl.children) b.classList.toggle('active', b.dataset.tab === tab);
     if (key === builtKey) return;
     builtKey = key;

@@ -10,6 +10,24 @@ export const VEHICLE_DEFAULTS = {
   accel: 2,         // m/s², model parameter: rate of speed change toward the target
 };
 
+// Driver and V2X model parameters (not from a standard; see the notes in PARAMS).
+export const DRIVER_DEFAULTS = {
+  reactionTime: 1,   // s
+  brakeDecel: 6,     // m/s²
+  equipped: true,    // has V2X (receives and sends EEBL warnings)
+  brakeEvent: false, // emergency braking at brakeAt
+  brakeAt: 0,        // s
+};
+
+// A vehicle of a scenario with every field set (defaults for the missing ones).
+export function newVehicle(fields) {
+  const v = { speed: VEHICLE_DEFAULTS.speed, accel: VEHICLE_DEFAULTS.accel, ...DRIVER_DEFAULTS, ...fields };
+  v.targetSpeed = fields.targetSpeed ?? v.speed;
+  return v;
+}
+
+export const SCENARIO_DEFAULTS = { mode: 'none', hardBrake: 4 };
+
 const MOTION_NOTE = 'Model, not vehicle physics: speed changes linearly toward the target speed. '
   + 'When a vehicle reaches the rear of the vehicle ahead, both stop at once (collision).';
 
@@ -19,6 +37,12 @@ const MOTION_NOTE = 'Model, not vehicle physics: speed changes linearly toward t
 export const PARAMS = [
   { target: 'scenario', tab: 'scenario', panel: 'Road', key: 'roadLength', label: 'Length', unit: 'm', min: 100, max: 5000, step: 10 },
   { target: 'scenario', tab: 'scenario', panel: 'Time', key: 'timeStep', label: 'Time step', unit: 's', min: 0.01, max: 1, step: 0.01 },
+  { target: 'scenario', tab: 'scenario', panel: 'Drivers', key: 'mode', type: 'choice', label: 'Reaction',
+    options: [['none', 'None (drivers do not react)'], ['sensor', 'Sensor only (brake lights ahead)'], ['eebl', 'Sensor + EEBL warning']] },
+  { target: 'scenario', tab: 'scenario', panel: 'Drivers', key: 'hardBrake', label: 'Hard braking from', unit: 'm/s²', min: 1, max: 10, step: 0.5,
+    note: 'Model parameters. A vehicle braking at least this hard is seen by the driver behind (brake lights) and, '
+      + 'if equipped, sends an EEBL warning to equipped vehicles behind it within range D. The ETSI trigger condition '
+      + 'for EEBL (TS 101 539-1, clause 6.3.4) is not used here.' },
   { target: 'scenario', tab: 'channel', panel: 'Range model', key: 'range', label: 'Range D', unit: 'm', min: 10, max: 2000, step: 10,
     note: 'Model parameter: vehicles closer than D can communicate. No loss or delay yet.' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'x', label: 'Start position', unit: 'm', min: 0, max: 'roadLength', step: 1 },
@@ -26,6 +50,12 @@ export const PARAMS = [
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'targetSpeed', label: 'Target speed', unit: 'm/s', min: 0, max: 70, step: 0.5, disabledBy: 'profile' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'accel', label: 'Acceleration', unit: 'm/s²', min: 0.1, max: 10, step: 0.1, disabledBy: 'profile',
     note: MOTION_NOTE },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'reactionTime', label: 'Reaction time', unit: 's', min: 0, max: 5, step: 0.1 },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'brakeDecel', label: 'Brake decel.', unit: 'm/s²', min: 1, max: 10, step: 0.5 },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'equipped', type: 'toggle', label: 'V2X equipped' },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'brakeEvent', type: 'toggle', label: 'Emergency brake event' },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'brakeAt', label: 'Brake at', unit: 's', min: 0, max: 300, step: 0.1, enabledBy: 'brakeEvent',
+    note: 'Model parameters. A reacting or emergency-braking vehicle brakes with its brake deceleration until it stops.' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Speed profile', key: 'profile', type: 'points', maxItems: 10,
     newItem: (v, sc) => {
       const last = v.profile?.at(-1) ?? { s: v.x, v: v.speed };
@@ -67,7 +97,7 @@ const SAMPLES = 16; // gap samples per step for the collision search
 function motionOf(v, dt) {
   const m = { x0: v.x, v0: v.speed, a: 0, tSat: 0, vEnd: v.speed, freezeAt: Infinity, freezeX: 0 };
   if (v.crashed) { m.v0 = 0; m.vEnd = 0; return m; }
-  if (v.profile?.length) {
+  if (v.profile?.length && !v.braking) {
     // dx/dt = v(x): one RK4 step gives the end position; inside the step the motion is taken with
     // constant acceleration through that end position (used by the collision search)
     const f = (x) => speedAt(v, v.x0, x + LOOK_AHEAD);
@@ -94,14 +124,22 @@ function motionOf(v, dt) {
 
 function posAt(m, s) {
   if (s >= m.freezeAt) return m.freezeX;
+  if (m.next && s >= m.next.at) return posAt(m.next.m, s - m.next.at);
   const s1 = Math.min(s, m.tSat);
   return m.x0 + m.v0 * s1 + 0.5 * m.a * s1 * s1 + m.vEnd * Math.max(0, s - m.tSat);
 }
 
 function velAt(m, s) {
   if (s >= m.freezeAt) return 0;
+  if (m.next && s >= m.next.at) return velAt(m.next.m, s - m.next.at);
   if (m.vAfter !== undefined && s >= m.tSat) return m.vAfter;
   return s <= m.tSat ? m.v0 + m.a * s : m.vEnd;
+}
+
+// From time s on, the vehicle brakes with deceleration `decel` until it stops.
+function brakeFrom(m, s, decel) {
+  const v0 = velAt(m, s);
+  m.next = { at: s, m: { x0: posAt(m, s), v0, a: -decel, tSat: v0 / decel, vEnd: 0, freezeAt: Infinity, freezeX: 0 } };
 }
 
 // From time s on, the vehicle stands at x (collision).
@@ -114,9 +152,10 @@ export function defaultScenario() {
     roadLength: 500, // m
     timeStep: 0.05,  // s per simulation step
     range: 300,      // m, model parameter: two vehicles closer than this can communicate
+    ...SCENARIO_DEFAULTS,
     vehicles: [
-      { id: 1, x: 120, speed: 20, targetSpeed: 20, accel: 2 },
-      { id: 2, x: 80, speed: 20, targetSpeed: 30, accel: 2 }, // speeds up and hits V1 after about 6 s
+      newVehicle({ id: 1, x: 120, speed: 20, targetSpeed: 20, accel: 2 }),
+      newVehicle({ id: 2, x: 80, speed: 20, targetSpeed: 30, accel: 2 }), // speeds up and hits V1 after about 6 s
     ],
   };
 }
@@ -129,12 +168,13 @@ export class Simulation {
 
   // Back to the start of the given scenario (setup mode, parameters editable).
   load(scenario) {
-    this.scenario = structuredClone(scenario);
+    this.scenario = { ...SCENARIO_DEFAULTS, ...structuredClone(scenario) };
     this.time = 0;
     this.started = false;
     this.finished = false;
     this.vehicles = this.scenario.vehicles.map((v) => ({
       ...VEHICLE_DEFAULTS,
+      ...DRIVER_DEFAULTS,
       ...v,
       targetSpeed: v.targetSpeed ?? v.speed ?? VEHICLE_DEFAULTS.targetSpeed, // default: keep the initial speed
       profile: v.profile ? [...v.profile].sort((a, b) => a.s - b.s) : undefined, // the setup keeps the user's order
@@ -234,6 +274,47 @@ export class Simulation {
     }
   }
 
+  // Emergency braking and driver reactions inside the step, in time order (exact event times).
+  // A vehicle starts braking at its brake event (brakeAt) or at its reaction time after a warning.
+  // A hard-braking vehicle (brake deceleration >= hardBrake) warns, depending on the mode:
+  //   sensor: the driver of the vehicle directly behind sees the brake lights;
+  //   eebl:   also every equipped vehicle behind it within range D, if it is equipped itself.
+  applyBrakeEvents(onRoad, motion, t0, dt) {
+    const mode = this.scenario.mode ?? 'none';
+    const due = (v) => (v.crashed || v.braking ? Infinity : Math.min(v.brakeEvent ? Math.max(v.brakeAt, t0) : Infinity, v.reactAt ?? Infinity));
+    const posNow = (u, t) => posAt(motion.get(u), t - t0);
+    for (;;) {
+      let v = null;
+      for (const u of onRoad) if (due(u) < t0 + dt && (!v || due(u) < due(v))) v = u;
+      if (!v) break;
+      const at = due(v);
+      const cause = v.reactAt !== undefined && v.reactAt <= at ? 'reacts' : 'emergency brake';
+      v.braking = true;
+      v.brakeStart = at;
+      v.targetSpeed = 0;
+      v.accel = v.brakeDecel;
+      brakeFrom(motion.get(v), at - t0, v.brakeDecel);
+      this.log.add(at, `V${v.id}`, `${cause}: brakes at ${v.brakeDecel} m/s²`);
+      if (mode === 'none' || v.brakeDecel < this.scenario.hardBrake) continue;
+
+      const xv = posNow(v, at);
+      const behind = onRoad.filter((u) => u !== v && !u.crashed && posNow(u, at) < xv);
+      const warn = (u, how) => {
+        const t = at + u.reactionTime;
+        if (u.braking || (u.reactAt !== undefined && u.reactAt <= t)) return;
+        u.reactAt = t;
+        u.warnedAt ??= at;
+        if (how === 'EEBL') u.eeblAt ??= at;
+        this.log.add(at, how === 'EEBL' ? 'EEBL' : `V${u.id}`, how === 'EEBL' ? `V${v.id} -> V${u.id}: warning, reacts at ${t.toFixed(2)} s` : `sees the brake lights of V${v.id}, reacts at ${t.toFixed(2)} s`);
+      };
+      const next = behind.reduce((best, u) => (!best || posNow(u, at) > posNow(best, at) ? u : best), null);
+      if (next) warn(next, 'lights');
+      if (mode === 'eebl' && v.equipped) {
+        for (const u of behind) if (u.equipped && xv - posNow(u, at) <= this.scenario.range) warn(u, 'EEBL');
+      }
+    }
+  }
+
   // Pairs of vehicle ids in communication range (simple disc model, no loss or delay yet).
   computeLinks() {
     const links = new Set();
@@ -260,6 +341,7 @@ export class Simulation {
     const t0 = this.time;
     const onRoad = this.vehicles.filter((v) => !v.done);
     const motion = new Map(onRoad.map((v) => [v, motionOf(v, dt)]));
+    this.applyBrakeEvents(onRoad, motion, t0, dt);
     this.findCollisions(onRoad, motion, t0, dt);
     this.time = t0 + dt;
     for (const v of onRoad) {
@@ -267,7 +349,7 @@ export class Simulation {
       const m = motion.get(v);
       v.x = posAt(m, dt);
       v.speed = velAt(m, dt);
-      if (v.profile?.length) {
+      if (v.profile?.length && !v.braking) {
         const zero = v.profile.find((p) => p.v === 0 && p.s > v.x0 && p.s >= v.x - 1);
         if (v.speed < STOP_SPEED && zero && zero.s - v.x <= 1) {
           v.x = zero.s;

@@ -70,6 +70,17 @@ export const CASES = [
     },
   },
   {
+    name: 'Driver reaction (sensor only)',
+    formula: 'equal braking 1 s apart: gap shrinks by v·t_r = 20 m/s × 1 s, so 25.1 m → 5.1 m',
+    expected: 5.1, tolerance: 1e-3, unit: 'm',
+    run: () => {
+      const drv = { reactionTime: 1, brakeDecel: 6, equipped: true, brakeAt: 0 };
+      const sim = run({ roadLength: 1000, timeStep: 0.05, range: 300, mode: 'sensor', hardBrake: 4, vehicles: [
+        { ...veh(1, 400, 20), ...drv, brakeEvent: true, brakeAt: 1 }, { ...veh(2, 370, 20), ...drv, brakeEvent: false }] });
+      return sim.collisions.length ? -1 : computeMetrics(sim).minGap.value;
+    },
+  },
+  {
     name: 'Deterministic',
     formula: 'the same scenario twice gives the same history',
     expected: 1, tolerance: 0, unit: '',

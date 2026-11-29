@@ -1,6 +1,6 @@
 // Scenario files (.json) and share links (#s=...). Everything read from outside is validated:
 // unknown keys are dropped, numbers are clamped and rounded to the ranges in PARAMS.
-import { PARAMS, VEHICLE_DEFAULTS, MAX_PROFILE_POINTS, defaultScenario } from './sim.js';
+import { PARAMS, VEHICLE_DEFAULTS, DRIVER_DEFAULTS, SCENARIO_DEFAULTS, MAX_PROFILE_POINTS, defaultScenario } from './sim.js';
 import { normalize } from './numbers.js';
 import { TOOL_VERSION } from './version.js';
 
@@ -25,7 +25,10 @@ function validate(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('This is not a scenario.');
   const d = defaultScenario();
   const out = {};
-  for (const p of PARAMS.filter((q) => q.target === 'scenario')) out[p.key] = normalize(num(raw[p.key], d[p.key]), range(p, out));
+  for (const p of PARAMS.filter((q) => q.target === 'scenario')) {
+    if (p.type === 'choice') out[p.key] = p.options.some(([k]) => k === raw[p.key]) ? raw[p.key] : SCENARIO_DEFAULTS[p.key];
+    else out[p.key] = normalize(num(raw[p.key], d[p.key]), range(p, out));
+  }
 
   const list = Array.isArray(raw.vehicles) ? raw.vehicles : [];
   if (list.length === 0) throw new Error('A scenario needs at least one vehicle.');
@@ -39,7 +42,10 @@ function validate(raw) {
     const speed = num(r.speed, VEHICLE_DEFAULTS.speed);
     const v = { id, x: 0, speed, targetSpeed: num(r.targetSpeed, speed), accel: num(r.accel, VEHICLE_DEFAULTS.accel) };
     v.x = num(r.x, 0);
-    for (const p of PARAMS.filter((q) => q.target === 'vehicle' && q.type !== 'points')) v[p.key] = normalize(v[p.key], range(p, out));
+    for (const p of PARAMS.filter((q) => q.target === 'vehicle' && q.type !== 'points')) {
+      if (p.type === 'toggle') v[p.key] = typeof r[p.key] === 'boolean' ? r[p.key] : DRIVER_DEFAULTS[p.key];
+      else v[p.key] = normalize(v[p.key] ?? num(r[p.key], DRIVER_DEFAULTS[p.key]), range(p, out));
+    }
     const profile = validProfile(r.profile, out);
     if (profile.length) v.profile = profile;
     return v;

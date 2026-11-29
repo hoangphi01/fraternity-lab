@@ -1,5 +1,5 @@
 // Wiring: selection, run loop, toolbar, keyboard, theme. No simulation rules here.
-import { Simulation, defaultScenario, VEHICLE_DEFAULTS, PARAMS } from './sim.js';
+import { Simulation, defaultScenario, VEHICLE_DEFAULTS, PARAMS, newVehicle } from './sim.js';
 import { EventLog, fileStamp } from './log.js';
 import { createRenderer } from './render.js';
 import { createViewport } from './ui/viewport.js';
@@ -92,7 +92,7 @@ const outliner = createOutliner($('outliner'), {
 });
 
 const timeline = createTimeline($('timeline'), { getSim: () => sim });
-const results = createResults($('results'), { getSim: () => sim, isPlaying: () => playing, getStamp: () => stampLine(sim.scenario) });
+const results = createResults($('results'), { getSim: () => sim, getScenario: () => scenario, isPlaying: () => playing, getStamp: () => stampLine(sim.scenario) });
 const speedChart = createSpeedChart($('speed-chart'), { getSim: () => sim, getSelected: () => selectedId });
 new ResizeObserver(() => { speedChart.resize(); speedChart.draw(); }).observe($('speed-chart'));
 new ResizeObserver(() => { timeline.resize(); timeline.draw(); }).observe($('timeline'));
@@ -187,7 +187,8 @@ function addVehicle(x, from) {
   if (x === undefined) x = Math.min(...scenario.vehicles.map((v) => v.x)) - 40;
   x = Math.round(Math.min(scenario.roadLength, Math.max(VEHICLE_DEFAULTS.length, x)));
   const src = from || VEHICLE_DEFAULTS;
-  scenario.vehicles.push({ id, x, speed: src.speed, targetSpeed: src.targetSpeed, accel: src.accel });
+  const copy = from ? { reactionTime: from.reactionTime, brakeDecel: from.brakeDecel, equipped: from.equipped } : {};
+  scenario.vehicles.push(newVehicle({ id, x, speed: src.speed, targetSpeed: src.targetSpeed, accel: src.accel, ...copy }));
   log.add(0, `V${id}`, from ? `duplicated from V${from.id} at ${x} m` : `added at ${x} m`);
   selectedId = id;
   properties.setTab('vehicle');

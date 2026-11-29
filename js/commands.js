@@ -1,18 +1,20 @@
 // Commands of the command window. Each command validates its values with PARAMS (same ranges as the
 // Properties editor) and returns the text to print. `app` gives access to the scenario and the run.
-import { PARAMS, VEHICLE_DEFAULTS, MAX_PROFILE_POINTS } from './sim.js';
+import { PARAMS, VEHICLE_DEFAULTS, MAX_PROFILE_POINTS, newVehicle } from './sim.js';
 import { normalize } from './numbers.js';
 import { computeMetrics } from './metrics.js';
 import { sweepValues, runSweep } from './sweep.js';
 import { EXAMPLES } from './examples.js';
+import { compareModes } from './compare.js';
 
 export const HELP = `Commands (values in SI units: m, s, m/s, m/s²):
   help                         this list
   list                         vehicles of the scenario
   add(x, v)                    add a vehicle at x m with speed v m/s; also add(x=…, v=…, target=…, accel=…)
   del(id)                      remove vehicle id
-  set(id, key, value)          vehicle: x, speed, targetSpeed, accel
-  set(key, value)              scenario: roadLength, timeStep, range
+  set(id, key, value)          vehicle: x, speed, targetSpeed, accel, reactionTime, brakeDecel,
+                               equipped (true/false), brakeEvent (true/false), brakeAt
+  set(key, value)              scenario: roadLength, timeStep, range, hardBrake, mode (none, sensor, eebl)
   point(id, s, v)              add a speed-profile point: v m/s at s m
   clearpoints(id)              remove the speed profile of vehicle id
   example(name or number)      load an example (example lists them)
@@ -20,6 +22,7 @@ export const HELP = `Commands (values in SI units: m, s, m/s, m/s²):
   step(n)                      n simulation steps
   reset                        back to setup
   results                      collisions, min gap, min TTC
+  compare                      the scenario with sensor-only drivers vs with EEBL warnings
   sweep(id, key, from, to, step)   run once per value and compare (sweep(key, …) for the scenario)
   csv                          download the run as CSV
   clear                        clear this window
@@ -30,6 +33,15 @@ const VEHICLE_KEYS = PARAMS.filter((p) => p.target === 'vehicle' && p.type !== '
 
 function paramValue(key, target, value, scenario) {
   const p = PARAMS.find((q) => q.key === key && q.target === target);
+  if (p.type === 'toggle') {
+    if ([true, 'true', 'on', 1].includes(value)) return true;
+    if ([false, 'false', 'off', 0].includes(value)) return false;
+    throw new Error(`${key} needs true or false`);
+  }
+  if (p.type === 'choice') {
+    if (p.options.some(([k]) => k === value)) return value;
+    throw new Error(`${key} is one of: ${p.options.map(([k]) => k).join(', ')}`);
+  }
   if (typeof value !== 'number') throw new Error(`${key} needs a number`);
   return normalize(value, { min: p.min, max: typeof p.max === 'string' ? scenario[p.max] : p.max, step: p.step });
 }
@@ -51,8 +63,8 @@ export function createCommands(app) {
     clear: () => { app.clearConsole(); return null; },
 
     list() {
-      return sc().vehicles.map((v) => `V${v.id}  x=${v.x} m  speed=${v.speed} m/s  target=${v.targetSpeed} m/s  accel=${v.accel} m/s²`
-        + (v.profile?.length ? `  profile: ${v.profile.map((p) => `${p.v} m/s at ${p.s} m`).join(', ')}` : '')).join('\n');
+      return [`mode=${sc().mode}  hardBrake=${sc().hardBrake} m/s²  range=${sc().range} m`, ...sc().vehicles.map((v) => `V${v.id}  x=${v.x} m  speed=${v.speed} m/s  target=${v.targetSpeed} m/s  accel=${v.accel} m/s²  reaction=${v.reactionTime} s  brake=${v.brakeDecel} m/s²  ${v.equipped ? 'V2X' : 'no V2X'}${v.brakeEvent ? `  brakes at ${v.brakeAt} s` : ''}`
+        + (v.profile?.length ? `  profile: ${v.profile.map((p) => `${p.v} m/s at ${p.s} m`).join(', ')}` : ''))].join('\n');
     },
 
     add(args, kw) {
@@ -62,7 +74,7 @@ export function createCommands(app) {
       const speed = kw.v ?? args[1] ?? VEHICLE_DEFAULTS.speed;
       if (typeof x !== 'number') throw new Error('add needs a position: add(x, v)');
       const id = Math.max(0, ...sc().vehicles.map((o) => o.id)) + 1;
-      const v = { id, x: paramValue('x', 'vehicle', x, sc()), speed: paramValue('speed', 'vehicle', speed, sc()) };
+      const v = newVehicle({ id, x: paramValue('x', 'vehicle', x, sc()), speed: paramValue('speed', 'vehicle', speed, sc()) });
       v.targetSpeed = paramValue('targetSpeed', 'vehicle', kw.target ?? args[2] ?? v.speed, sc());
       v.accel = paramValue('accel', 'vehicle', kw.accel ?? args[3] ?? VEHICLE_DEFAULTS.accel, sc());
       sc().vehicles.push(v);
@@ -164,6 +176,12 @@ export function createCommands(app) {
       const rows = runSweep(sc(), param, sweepValues(from, to, step));
       app.showSweep(param, rows);
       return rows.map((r) => `${key} = ${r.value}: ${r.collided ? `collision at ${f(r.collisionTime, 2)} s` : 'no collision'}, min gap ${r.minGap === null ? '—' : f(r.minGap) + ' m'}, min TTC ${r.minTTC === null ? '—' : f(r.minTTC, 2) + ' s'}`).join('\n');
+    },
+
+    compare() {
+      const { sensor, eebl, verdict } = compareModes(sc());
+      const line = (name, r) => `${name.padEnd(14)} collisions ${r.collisions}, first ${r.firstCollisionAt === null ? '—' : f(r.firstCollisionAt, 2) + ' s'}, min gap ${r.minGap === null ? '—' : f(r.minGap) + ' m'}, min TTC ${r.minTTC === null ? '—' : f(r.minTTC, 2) + ' s'}`;
+      return [verdict, line('sensor only', sensor), line('sensor + EEBL', eebl)].join('\n');
     },
 
     csv() { app.csv(); return 'CSV downloaded'; },

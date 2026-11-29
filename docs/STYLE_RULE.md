@@ -70,6 +70,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - Icon buttons: 26 × 24 px, transparent; active or "on" state uses `--accent-soft` and `--accent`.
 - **Number fields** (`js/ui/numfield.js`): 22 px high, label left, value and unit right; drag sideways to change (4 px per step), click to type, ‹ › on hover, arrow keys when focused. Values are clamped to min/max, rounded to the step and always shown with a dot.
 - **Context menus** (`js/ui/contextmenu.js`): min 200 px wide, `--header` background, radius 6 px, shadow; a muted title naming the object, items 26 px with icon, label and shortcut on the right, separators between groups; disabled items stay visible. Order: view actions, then edit actions, then Delete last.
+- **Toggle and choice fields** (`js/ui/fields.js`): same height and look as number fields; label left, switch or select right; disabled the same way.
 - **Dialogs** (`js/ui/dialog.js`): one modal style for every message; icon + title, muted text, buttons right; the primary button is blue; Escape closes.
 - **Floating panels** (`js/ui/floatpanel.js`): header drags the panel, the corner grip resizes it; always inside their area; position remembered.
 - **Tables** (`table.data`): numbers right-aligned with tabular digits, first column left; a row with a collision in `--danger`.
@@ -110,6 +111,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - Positions along the road are always to scale. When zoomed out, the lane (min 28 px) and vehicles (min 16 × 10 px) are drawn wider than to scale; the overlay text then says "widths not to scale".
 - Grid: minor lines at least 12 px apart (1, 2, 5, 10, … m), major lines every 5 minor; distance labels on major lines at the bottom edge.
 - Links are arcs above the vehicles; the range of the selected vehicle is a translucent band with a dashed edge.
+- A braking vehicle shows a `--danger` brake light at its rear; a vehicle that received an EEBL warning shows an orange warning triangle above it (not for brake lights).
 - The selected vehicle has a 2 px `--select` outline; a hovered vehicle a 1 px `--muted` outline; a crashed vehicle is filled with `--danger`.
 - Labels never overlap: a label that would overlap its neighbour moves one row down (viewport) or is spread vertically (chart).
 - Speed chart: one axis (m/s), other vehicles `--muted` 1.25 px, the selected vehicle `--select` 2 px, dashed while planned, collisions as `--danger` dots; direct labels at line ends (all lines up to 4 vehicles, otherwise only the selected one).

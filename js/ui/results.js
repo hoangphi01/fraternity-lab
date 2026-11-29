@@ -1,6 +1,8 @@
 // Results view: summary of the run (collisions, min gap, min TTC) and a table per vehicle.
 // Computed only when shown and not running, so it costs nothing during playback.
 import { computeMetrics } from '../metrics.js';
+import { compareModes } from '../compare.js';
+import { scenarioId } from '../stamp.js';
 
 const f1 = (v) => (v === null || v === undefined ? '—' : v.toFixed(1));
 const f2 = (v) => (v === null || v === undefined ? '—' : v.toFixed(2));
@@ -25,16 +27,46 @@ function table(head, rows) {
   return t;
 }
 
-export function createResults(root, { getSim, isPlaying, getStamp }) {
+export function createResults(root, { getSim, getScenario, isPlaying, getStamp }) {
   let builtKey = null;
+  let comparison = null; // { id, result } for the setup it was computed from
+
+  // A/B card: the setup scenario run with sensor-only drivers and with EEBL warnings
+  function compareCard() {
+    const box = el('div', 'compare');
+    const head = box.appendChild(el('div', 'compare-head'));
+    const btn = head.appendChild(el('button', 'primary'));
+    btn.innerHTML = '<i data-lucide="git-compare"></i> Compare sensor-only vs EEBL';
+    head.appendChild(el('span', 'hint', 'Runs the setup twice (headless). Model: brake lights of the vehicle ahead vs EEBL warnings to equipped vehicles within range D.'));
+    btn.onclick = () => {
+      comparison = { id: scenarioId(getScenario()), result: compareModes(getScenario()) };
+      builtKey = null;
+      render();
+    };
+    if (comparison && comparison.id === scenarioId(getScenario())) {
+      const { sensor, eebl, verdict } = comparison.result;
+      box.appendChild(el('p', 'verdict' + (eebl.collisions < sensor.collisions ? ' good' : ''), verdict));
+      const row = (label, f) => [label, f(sensor), f(eebl)];
+      box.appendChild(table(['', 'Sensor only', 'Sensor + EEBL'], [
+        row('Collisions', (r) => String(r.collisions)),
+        row('First collision (s)', (r) => f2(r.firstCollisionAt)),
+        row('Min gap (m)', (r) => f1(r.minGap)),
+        row('Min TTC (s)', (r) => f2(r.minTTC)),
+      ]));
+    }
+    return box;
+  }
+
 
   function render() {
     const sim = getSim();
-    const key = isPlaying() ? 'playing' : `${sim.time}|${sim.vehicles.length}|${sim.started}`;
+    const key = isPlaying() ? 'playing' : `${sim.time}|${sim.vehicles.length}|${sim.started}|${scenarioId(getScenario())}`;
     if (key === builtKey) return;
     builtKey = key;
     root.innerHTML = '';
-    if (!sim.started) { root.appendChild(el('p', 'hint', 'Run or step the scenario to see results.')); return; }
+    root.appendChild(compareCard());
+    lucide.createIcons();
+    if (!sim.started) { root.appendChild(el('p', 'hint', 'Run or step the scenario to see the results of this run.')); return; }
     if (isPlaying()) { root.appendChild(el('p', 'hint', 'Running… results are shown when the run is paused or finished.')); return; }
 
     const m = computeMetrics(sim);

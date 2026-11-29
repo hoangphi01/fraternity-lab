@@ -17,7 +17,7 @@ const CHECK = () => {
   const name = (e) => e.id ? `#${e.id}` : `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}` + (e.textContent.trim() ? ` "${e.textContent.trim().slice(0, 24)}"` : '');
   const visible = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   // 1. single-line controls must stay one line
-  for (const e of document.querySelectorAll('button, select, .numfield, .nf-value, .nf-label, .ol-row, .area-title, .tab, .cm-item, .stat-label, .stat-value, .readout, #status, .prop-panel-head, .brand')) {
+  for (const e of document.querySelectorAll('button, select, .numfield, .togglefield, .choicefield, .nf-value, .nf-label, .ol-row, .area-title, .tab, .cm-item, .stat-label, .stat-value, .readout, #status, .prop-panel-head, .brand')) {
     if (!visible(e)) continue;
     const lh = parseFloat(getComputedStyle(e).lineHeight) || 16;
     const r = e.getBoundingClientRect();
@@ -52,6 +52,9 @@ for (const [vw, vh] of [[1024, 700], [1280, 800], [1440, 900], [1920, 1080]]) {
       const p = await (await b.newContext({ viewport: { width: vw, height: vh }, colorScheme: theme })).newPage();
       await p.goto(URL_); await p.waitForTimeout(300);
       await p.evaluate((w) => { document.getElementById('right').style.width = w + 'px'; }, right);
+      await p.click('#btn-examples'); await p.locator('.cm-item', { hasText: 'EEBL: emergency brake' }).click();
+      await p.locator('.ol-row', { hasText: 'Scenario' }).first().click(); await p.waitForTimeout(100);
+      for (const r of await p.evaluate(CHECK)) add(r.slice(0, 2).join(' | '), `${vw}x${vh} right=${right} scenario tab`);
       await p.click('#btn-examples'); await p.locator('.cm-item', { hasText: 'Speed profile' }).click();
       await p.locator('.ol-row', { hasText: 'V1' }).click(); await p.waitForTimeout(150);
       const where = `${vw}x${vh} right=${right}`;

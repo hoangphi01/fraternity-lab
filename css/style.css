@@ -181,6 +181,11 @@ svg.lucide { width: 16px; height: 16px; flex: none; }
 #bottom .view[hidden] { display: none; }
 #results { flex: 1; padding: 8px 12px; user-select: text; }
 #results h3 { font-size: 12px; margin: 12px 0 6px; }
+#results .compare { margin-bottom: 12px; padding: 8px 10px; border-radius: 6px; background: var(--header); }
+.compare-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.compare-head .hint { margin: 0; }
+.verdict { margin: 8px 0 6px; font-weight: 600; }
+.verdict.good { color: var(--accent); }
 #results .stamp { margin: 0 0 8px; color: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
 
 /* ---------- console ---------- */
@@ -281,6 +286,29 @@ button:focus-visible, select:focus-visible, .numfield:focus-visible { outline: 2
 
 .points-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 26px; gap: 4px; align-items: center; }
 .add-point { align-self: flex-start; margin-top: 2px; }
+
+/* ---------- toggle and choice fields (same size as number fields) ---------- */
+.togglefield, .choicefield {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--field);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.togglefield.disabled, .choicefield.disabled { opacity: 0.5; cursor: not-allowed; }
+.tf-label, .cf-label { flex: 1 1 auto; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.togglefield input { position: absolute; opacity: 0; pointer-events: none; }
+.tf-switch { flex: none; position: relative; width: 26px; height: 14px; border-radius: 7px; background: var(--border); transition: background 0.15s; }
+.tf-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--text); transition: left 0.15s; }
+.togglefield input:checked + .tf-switch { background: var(--accent); }
+.togglefield input:checked + .tf-switch::after { left: 14px; background: #ffffff; }
+.togglefield input:focus-visible + .tf-switch { outline: 2px solid var(--accent); outline-offset: 1px; }
+.choicefield select { flex: 0 1 auto; min-width: 0; height: 20px; padding: 0 4px; background: var(--panel); text-overflow: ellipsis; }
 
 /* ---------- number field ---------- */
 /* one line always: the label shrinks first (ellipsis), the value is never cut; the arrows float over the edges */

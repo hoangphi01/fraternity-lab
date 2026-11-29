@@ -145,6 +145,20 @@ export function createRenderer(canvas) {
       const nose = Math.min((r.x1 - r.x0) * 0.25, 10);
       ctx.fillStyle = c.nose;
       ctx.fillRect(r.x1 - nose, r.y0 + 1, Math.max(1, nose - 1), r.y1 - r.y0 - 2);
+      // brake light at the rear while braking; a warning mark above a warned vehicle
+      if (v.braking && !v.crashed && v.speed > 0) {
+        ctx.fillStyle = c.danger;
+        ctx.fillRect(r.x0 - 1, r.y0, 3, r.y1 - r.y0);
+      }
+      if (v.eeblAt !== undefined && !v.crashed) { // received an EEBL warning
+        const mx = (r.x0 + r.x1) / 2;
+        ctx.fillStyle = c.select;
+        ctx.beginPath(); ctx.moveTo(mx, r.y0 - 14); ctx.lineTo(mx + 6, r.y0 - 4); ctx.lineTo(mx - 6, r.y0 - 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = c.bg;
+        ctx.font = 'bold 8px system-ui, sans-serif';
+        ctx.fillText('!', mx, r.y0 - 5.5);
+        ctx.font = '11px system-ui, sans-serif';
+      }
       if (isSel || v.id === hoverId) {
         ctx.strokeStyle = isSel ? c.select : c.muted;
         ctx.lineWidth = isSel ? 2 : 1;
@@ -159,7 +173,7 @@ export function createRenderer(canvas) {
       const items = sim.vehicles.map((v) => {
         const r = vehicleRect(view, v);
         const isSel = v.id === selectedId;
-        const state = v.crashed ? 'crashed' : `${v.speed.toFixed(1)} m/s`;
+        const state = v.crashed ? 'crashed' : `${v.speed.toFixed(1)} m/s${v.braking ? ' · braking' : v.warnedAt !== undefined ? ' · warned' : ''}`;
         const text = isSel || v.crashed ? `V${v.id} · ${state}` : `V${v.id}`;
         const color = v.crashed ? c.danger : isSel ? c.select : c.text;
         return { cx: (r.x0 + r.x1) / 2, y: r.y1 + 14, text, color, w: ctx.measureText(text).width };

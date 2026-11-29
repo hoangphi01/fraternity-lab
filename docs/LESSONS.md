@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: the expected value was wrong, not the model
+- **What:** a comparison test expected EEBL to increase the minimum gap with wide spacing; the run gave the same 5.1 m in both modes.
+- **Why:** the smallest gap is between V1 and V2, and V2 is directly behind V1, so it reacts at the same time with or without EEBL. EEBL helps the vehicles further back.
+- **Rule:** before writing an expected value for a metric over all pairs, decide which pair sets it.
+
 ## 2026-11-29: a speed profile that depended on the time step
 - **What:** the "Speed profile" example collided at 14.634 s with dt = 0.05 s and at 14.614 s with dt = 0.01 s. Found when the examples got exact expected values checked at two time steps.
 - **Why:** motion along a profile is dx/dt = v(x); one speed sample per step is only first-order accurate.
