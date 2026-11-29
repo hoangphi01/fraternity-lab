@@ -14,6 +14,15 @@ export function initLayout(onResize) {
     const from = s.dataset.from;  // 'start': size grows with the pointer; 'end': size shrinks
     const min = Number(s.dataset.min) || 120; // below this the area's content would break
     if (saved[target.id]) target.style[dim] = `${Math.max(min, saved[target.id])}px`;
+    s.title = 'Drag to resize · double-click to reset';
+
+    // double-click: back to the default size (the one in the style sheet)
+    s.addEventListener('dblclick', () => {
+      target.style[dim] = '';
+      delete saved[target.id];
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (err) { /* storage blocked */ }
+      onResize();
+    });
 
     s.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;

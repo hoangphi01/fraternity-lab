@@ -226,10 +226,13 @@ table.data tbody tr:hover { background: var(--field); }
 .scroll { overflow: auto; }
 
 /* ---------- splitters ---------- */
-.splitter { flex: none; background: transparent; }
+/* like the VS Code sash: invisible, 4 px to grab; the accent line appears after a short hover delay
+   (no flicker when the mouse only passes over it) and at once while dragging; double-click resets */
+.splitter { flex: none; position: relative; background: transparent; transition: background 0.1s ease-out 0s; }
 .splitter.v { width: 4px; cursor: col-resize; }
 .splitter.h { height: 4px; cursor: row-resize; }
-.splitter:hover, .splitter.active { background: var(--accent-soft); }
+.splitter:hover { background: var(--accent); transition-delay: 0.3s; }
+.splitter.active { background: var(--accent); transition-delay: 0s; }
 
 /* ---------- controls ---------- */
 button, select {

@@ -52,7 +52,8 @@ The screen is split into areas, each with its own 28 px header (title left, area
 | Bottom | run controls, Timeline / Log tabs, log tools |
 | Status bar (22 px) | shortcuts, mode, counts, version |
 
-- Areas have a 1 px border, radius 6 px and a 2 px gap; splitters (4 px) between them are draggable and the sizes are remembered.
+- Areas have a 1 px border, radius 6 px and a 2 px gap.
+- **Splitters** work like the VS Code sash: invisible, 4 px to grab; the `--accent` line appears after a 0.3 s hover delay (no flicker when the mouse passes) and at once while dragging; sizes are remembered; double-click resets to the default size; every drag ends safely (`js/ui/drag.js`).
 - Below 720 px width the areas stack in one column and splitters are hidden.
 - Spacing steps: 2, 4, 6, 8, 12 px. Do not invent other values.
 
