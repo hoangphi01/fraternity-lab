@@ -62,9 +62,10 @@ const viewport = createViewport($('viewport'), {
   getSelected: () => selectedId,
   onSelect: select,
   onVehicleClick(id) { cardOpen = true; select(id); },
-  onMoveVehicle(id, x) {
+  onMoveVehicle(id, x, lane) {
     const v = scenario.vehicles.find((o) => o.id === id);
     v.x = Math.min(scenario.roadLength, Math.max(0, x));
+    if (lane !== undefined) v.lane = lane;
     sim.load(scenario);
     refresh();
   },
@@ -84,7 +85,7 @@ const viewport = createViewport($('viewport'), {
   onMoveEnd(id) {
     if (id === null) { log.add(0, 'SIM', `road length ${scenario.roadLength} m`); properties.invalidate(); return; }
     const v = scenario.vehicles.find((o) => o.id === id);
-    log.add(0, `V${id}`, v.profile?.length ? `start ${v.x} m, speed points at ${v.profile.map((p) => `${p.s} m`).join(', ')}` : `moved to ${v.x} m`);
+    log.add(0, `V${id}`, v.profile?.length ? `start ${v.x} m, speed points at ${v.profile.map((p) => `${p.s} m`).join(', ')}` : `moved to ${v.x} m${(scenario.lanes ?? 1) > 1 ? `, lane ${v.lane}` : ''}`);
     properties.invalidate();
   },
   onContextMenu: (c) => showContextMenu(c),
@@ -102,6 +103,7 @@ const properties = createProperties($('properties'), {
     if (Array.isArray(value) && value.length === 0) delete obj[p.key];
     else obj[p.key] = value;
     if (p.key === 'roadLength') for (const v of scenario.vehicles) v.x = Math.min(v.x, value);
+    if (p.key === 'lanes') for (const v of scenario.vehicles) v.lane = Math.min(v.lane ?? 1, value);
     applySetup();
   },
 });

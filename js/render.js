@@ -1,7 +1,7 @@
 // Draws the simulation state in the viewport. Reads state, never changes it.
 import { toScreen, toWorld, gridStep } from './camera.js';
+import { LANE_WIDTH } from './sim.js';
 
-const LANE_WIDTH = 3.5; // m, model parameter (one lane)
 // Minimum on-screen sizes: when zoomed out, the lane and vehicles are drawn wider than to scale
 // so they stay visible (schematic view); positions along the road stay to scale.
 const MIN_LANE_PX = 28;
@@ -56,15 +56,21 @@ export function createRenderer(canvas) {
     }
   }
 
-  // Half the lane height on screen (px).
-  const laneHalf = (view) => Math.max(LANE_WIDTH * view.ppm, MIN_LANE_PX) / 2;
+  // Lanes on screen: each lane at least MIN_LANE_PX high; lane 1 at the top. `lanes` is set from the
+  // scenario by every public function before it draws or hit-tests.
+  let lanes = 1;
+  const use = (sim) => { lanes = sim.scenario.lanes ?? 1; };
+  const lanePx = (view) => Math.max(LANE_WIDTH * view.ppm, MIN_LANE_PX);
+  const roadHalf = (view) => (lanes * lanePx(view)) / 2;
+  // screen offset of the centre of a lane from the road centre
+  const laneOffset = (view, lane) => (Math.min(lane ?? 1, lanes) - (lanes + 1) / 2) * lanePx(view);
 
   function drawRoad(view, sim, c) {
     const L = sim.scenario.roadLength;
     const [ax, cy] = S(view, 0, 0);
     const [bx] = S(view, L, 0);
-    const ay = cy - laneHalf(view);
-    const by = cy + laneHalf(view);
+    const ay = cy - roadHalf(view);
+    const by = cy + roadHalf(view);
     ctx.fillStyle = c.road;
     ctx.fillRect(ax, ay, bx - ax, Math.max(2, by - ay));
     ctx.strokeStyle = c.roadLine;
@@ -75,6 +81,16 @@ export function createRenderer(canvas) {
     ctx.moveTo(ax, Math.round(by) - 0.5);
     ctx.lineTo(bx, Math.round(by) - 0.5);
     ctx.stroke();
+    // dashed lines between lanes
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    for (let k = 1; k < lanes; k++) {
+      const y = Math.round(ay + k * lanePx(view)) + 0.5;
+      ctx.moveTo(ax, y);
+      ctx.lineTo(bx, y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   // DENM traffic around the current time: a wave when a vehicle transmits, a dot travelling to each receiver,
@@ -92,7 +108,7 @@ export function createRenderer(canvas) {
       return a ? a[Math.min(a.length - 1, Math.max(0, Math.round(t / dt)))] : null;
     };
     const [, cy] = S(view, 0, 0);
-    const top = cy - laneHalf(view) - 4;
+    const top = cy - roadHalf(view) - 4;
     for (const m of sim.messages) {
       if (m.t > now + 1e-9) continue;
       const age = now - m.t;
@@ -167,7 +183,7 @@ export function createRenderer(canvas) {
       return a ? a[Math.min(a.length - 1, Math.max(0, Math.round(t / sc.timeStep)))] : null;
     };
     const [, cy] = S(view, 0, 0);
-    const top = cy - laneHalf(view) - 4;
+    const top = cy - roadHalf(view) - 4;
     // first index whose value is >= v in a sorted column
     const lower = (col, n, v) => { let a = 0; let b = n; while (a < b) { const m = (a + b) >> 1; if (col[m] < v) a = m + 1; else b = m; } return a; };
     ctx.strokeStyle = c.cam;
@@ -219,19 +235,21 @@ export function createRenderer(canvas) {
   // Handle at the end of the road (drag to change the road length in setup).
   function roadEnd(view, sim) {
     const [x, cy] = S(view, sim.scenario.roadLength, 0);
-    return { x, y0: cy - laneHalf(view) - 6, y1: cy + laneHalf(view) + 6 };
+    return { x, y0: cy - roadHalf(view) - 6, y1: cy + roadHalf(view) + 6 };
   }
 
   // Vehicle rectangle in screen space; very small vehicles get a minimum size.
   // The front bumper stays at its true position; the body extends backwards.
   function vehicleRect(view, v) {
-    const [x1, cy] = S(view, v.x, 0);
+    const [x1, c0] = S(view, v.x, 0);
+    const cy = c0 + laneOffset(view, v.lane);
     const len = Math.max(v.length * view.ppm, MIN_VEHICLE_LEN_PX);
     const wid = Math.max(v.width * view.ppm, MIN_VEHICLE_WID_PX);
     return { x0: x1 - len, y0: cy - wid / 2, x1, y1: cy + wid / 2 };
   }
 
   function draw(sim, view, { selectedId, overlays, hoverId }) {
+    use(sim);
     const c = {
       bg: css('--viewport'), gridMinor: css('--grid-minor'), gridMajor: css('--grid-major'),
       road: css('--road'), roadLine: css('--road-line'), vehicle: css('--vehicle'), nose: css('--vehicle-nose'),
@@ -248,8 +266,8 @@ export function createRenderer(canvas) {
       const D = sim.scenario.range;
       const [ax, cy] = S(view, sel.x - sel.length / 2 - D, 0);
       const [bx] = S(view, sel.x - sel.length / 2 + D, 0);
-      const ay = cy - laneHalf(view) - 14;
-      const by = cy + laneHalf(view) + 14;
+      const ay = cy - roadHalf(view) - 14;
+      const by = cy + roadHalf(view) + 14;
       ctx.fillStyle = c.range;
       ctx.fillRect(ax, ay, bx - ax, by - ay);
       ctx.strokeStyle = c.rangeEdge;
@@ -323,7 +341,8 @@ export function createRenderer(canvas) {
         const state = v.crashed ? 'crashed' : `${v.speed.toFixed(1)} m/s${v.braking ? ' · braking' : v.warnedAt !== undefined ? ' · warned' : ''}`;
         const text = isSel || v.crashed ? `V${v.id} · ${state}` : `V${v.id}`;
         const color = v.crashed ? c.danger : isSel ? c.select : c.text;
-        return { cx: (r.x0 + r.x1) / 2, y: r.y1 + 14, text, color, w: ctx.measureText(text).width };
+        const below = roadHalf(view) - laneOffset(view, v.lane) - lanePx(view) / 2; // lane bottom -> road bottom
+        return { cx: (r.x0 + r.x1) / 2, y: r.y1 + 14 + below, text, color, w: ctx.measureText(text).width };
       }).sort((a, b) => a.cx - b.cx);
       const rowEnds = []; // right edge of the last label in each row
       for (const it of items) {
@@ -350,14 +369,14 @@ export function createRenderer(canvas) {
     // speed profile points of the selected vehicle: diamonds above the road with their speed
     if (sel?.profile?.length) {
       const [, cy] = S(view, 0, 0);
-      const y = cy - laneHalf(view) - 22;
+      const y = cy - roadHalf(view) - 22;
       ctx.textAlign = 'center';
       ctx.font = '10px system-ui, sans-serif';
       for (const p of sel.profile) {
         const [px] = S(view, p.s, 0);
         ctx.strokeStyle = c.select;
         ctx.setLineDash([2, 3]);
-        ctx.beginPath(); ctx.moveTo(px, y + 6); ctx.lineTo(px, cy + laneHalf(view)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px, y + 6); ctx.lineTo(px, cy + roadHalf(view)); ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = c.select;
         ctx.beginPath(); ctx.moveTo(px, y - 6); ctx.lineTo(px + 6, y); ctx.lineTo(px, y + 6); ctx.lineTo(px - 6, y); ctx.closePath(); ctx.fill();
@@ -375,6 +394,7 @@ export function createRenderer(canvas) {
   }
 
   function hit(sim, view, sx, sy) {
+    use(sim);
     for (const v of [...sim.vehicles].reverse()) {
       const r = vehicleRect(view, v);
       if (sx >= r.x0 - 4 && sx <= r.x1 + 4 && sy >= r.y0 - 6 && sy <= r.y1 + 6) return v.id;
@@ -384,25 +404,35 @@ export function createRenderer(canvas) {
 
   // Index of the profile point of the selected vehicle under (sx, sy), or -1.
   function hitPoint(sim, view, selectedId, sx, sy) {
+    use(sim);
     const sel = sim.vehicles.find((v) => v.id === selectedId);
     if (!sel?.profile?.length) return -1;
     const [, cy] = S(view, 0, 0);
-    const y = cy - laneHalf(view) - 22;
+    const y = cy - roadHalf(view) - 22;
     return sel.profile.findIndex((p) => Math.abs(S(view, p.s, 0)[0] - sx) <= 7 && Math.abs(sy - y) <= 9);
   }
 
   function hitRoadEnd(sim, view, sx, sy) {
+    use(sim);
     const e = roadEnd(view, sim);
     return Math.abs(sx - e.x) <= 6 && sy >= e.y0 - 4 && sy <= e.y1 + 4;
   }
 
   // The vehicle on screen (canvas pixels), or null when it is not visible.
   function rectOf(sim, view, id) {
+    use(sim);
     const v = sim.vehicles.find((o) => o.id === id);
     if (!v) return null;
     const r = vehicleRect(view, v);
     return r.x1 < 0 || r.x0 > w || r.y1 < 0 || r.y0 > h ? null : r;
   }
 
-  return { resize, draw, hit, hitPoint, hitRoadEnd, rectOf, size: () => [w, h] };
+  // The lane under the screen height sy (nearest lane when outside the road).
+  function laneAt(sim, view, sy) {
+    use(sim);
+    const [, cy] = S(view, 0, 0);
+    return Math.min(lanes, Math.max(1, Math.floor((sy - (cy - roadHalf(view))) / lanePx(view)) + 1));
+  }
+
+  return { resize, draw, hit, hitPoint, hitRoadEnd, rectOf, laneAt, size: () => [w, h] };
 }

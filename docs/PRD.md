@@ -134,6 +134,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F29 | CAM can be switched off per scenario and per vehicle; each vehicle can override the CAM mode and rate; Properties has a V2X live tab with the live TX/RX/DENM status of the selected vehicle. |
 | F30 | Jerk-limited braking per vehicle (automated braking); hard braking (brake lights, EEBL trigger) from the time the deceleration reaches the threshold; results do not depend on the time step. |
 | F31 | Vehicle length and width are set per vehicle (gaps, collisions, drawing); files and links keep them. |
+| F32 | 1–4 lanes; neighbours, collisions, brake lights and metrics per lane; EEBL relevance by the lane of the event position; drag a vehicle to another lane. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

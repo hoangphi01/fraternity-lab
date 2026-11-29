@@ -13,6 +13,7 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Scenarios:** examples to load in one click; open and save `.json` files; **share a link** that contains the whole scenario (nothing is uploaded).
 - **Editor:** resizable areas (tools, viewport, outliner, properties, timeline, status bar); light, dark or automatic theme.
 - **Viewport:** top view of a straight road with a grid; zoom, pan, frame; drag vehicles, speed-profile points and the end of the road (road length; also Properties → Scenario → Road, or `set(roadLength, 800)`); right-click menus.
+- **Lanes (1–4, model):** straight parallel lanes, 3.5 m wide; collisions and brake lights concern the vehicle ahead in the same lane; an EEBL warning whose event lies in another lane is received but not relevant (the driver does not react). Drag a vehicle up or down to change its lane.
 - **Vehicles (up to 50):** length and width (default 4.9 × 1.9 m), initial speed, target speed and acceleration, or a **speed profile** (speed v at position s, like waypoints with speeds).
 - **Models (labelled as models):** range D for communication links; collision when a vehicle reaches the rear of the one ahead (both stop).
 - **Drivers and EEBL (models):** emergency brake events; each driver reacts after a reaction time and brakes to a stop. *Sensor only*: the driver sees the brake lights of the vehicle directly ahead. *Sensor + EEBL*: a hard-braking equipped vehicle also warns every equipped vehicle behind it within range D.

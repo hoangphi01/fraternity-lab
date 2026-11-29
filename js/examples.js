@@ -87,6 +87,22 @@ export const EXAMPLES = [
     },
   },
   {
+    name: 'Two lanes: EEBL only for the braking lane',
+    description: 'V1 (lane 1) brakes hard at 1 s. V2 drives in lane 2, 10 m behind V1: it receives the EEBL warning '
+      + 'but the event is in another lane, so it does not react, and it passes V1. V3 (lane 1) is warned and brakes.',
+    // hand: V3 is 45.1 m behind V1's rear and brakes 1 s later (reaction time) with the same deceleration:
+    // the gap shrinks by 20 m/s × 1 s = 20 m -> 25.1 m; V2 is alone in lane 2
+    expect: { collisions: 0, minGap: 25.1, check: 'hand' },
+    scenario: {
+      roadLength: 600, timeStep: 0.05, range: 300, ...SCENARIO_DEFAULTS, mode: 'eebl', lanes: 2,
+      vehicles: [
+        newVehicle({ id: 1, x: 250, lane: 1, brakeEvent: true, brakeAt: 1 }),
+        newVehicle({ id: 2, x: 240, lane: 2 }),
+        newVehicle({ id: 3, x: 200, lane: 1 }),
+      ],
+    },
+  },
+  {
     name: 'Coming into range',
     description: 'V2 starts 300 m behind V1 (range D = 250 m), closes in while slowing to V1’s speed, and stays in range.',
     // hand: closing speed 10 m/s falls to 0 at 0.5 m/s² -> 100 m closed, gap 295.1 - 100 = 195.1 m

@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: "the vehicle ahead" computed in two places
+- **What:** with two lanes the core was right, but Results showed a min gap of −4.6 m: the metrics module paired vehicles by position only, so a car passing in the next lane looked like an overlap.
+- **Why:** the rule "vehicle ahead" lived in the core and again in `metrics.js`; adding lanes changed only the first copy. The example test (`io.test`) caught it.
+- **Rule:** when a model concept changes (here: neighbours per lane), grep every place that sorts or pairs vehicles by position; every new example has hand values checked by the test at two time steps.
+
 ## 2026-11-29: hover arrows over the text
 - **What:** hovering a number field showed "‹ ength 12.0 r ›": the ‹ › arrows covered the first letter of the label and the unit.
 - **Why:** the arrows (14 px) float over the field, but the field had only 8 px of padding, so they covered 6 px of text. The style audit checks layout at rest, not hover states.

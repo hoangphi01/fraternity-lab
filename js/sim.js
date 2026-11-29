@@ -6,6 +6,7 @@ import { createCamGenerator, createCamRecord } from './cam.js';
 // Kept separate so that recorded runs (ROS bag, pcap) can later be replayed through the same view.
 
 export const VEHICLE_DEFAULTS = {
+  lane: 1,          // lane number, from the top of the view (not the ETSI LanePosition numbering)
   length: 4.9,      // m
   width: 1.9,       // m
   speed: 20,        // m/s, initial speed
@@ -28,13 +29,13 @@ export const DRIVER_DEFAULTS = {
 
 // A vehicle of a scenario with every field set (defaults for the missing ones).
 export function newVehicle(fields) {
-  const v = { speed: VEHICLE_DEFAULTS.speed, accel: VEHICLE_DEFAULTS.accel, length: VEHICLE_DEFAULTS.length, width: VEHICLE_DEFAULTS.width, ...DRIVER_DEFAULTS, ...fields };
+  const v = { speed: VEHICLE_DEFAULTS.speed, accel: VEHICLE_DEFAULTS.accel, lane: VEHICLE_DEFAULTS.lane, length: VEHICLE_DEFAULTS.length, width: VEHICLE_DEFAULTS.width, ...DRIVER_DEFAULTS, ...fields };
   v.targetSpeed = fields.targetSpeed ?? v.speed;
   return v;
 }
 
 export const SCENARIO_DEFAULTS = {
-  mode: 'none', hardBrake: 4, sensorRange: 150, latency: 0, jitter: 0, loss: 0, seed: 1,
+  lanes: 1, mode: 'none', hardBrake: 4, sensorRange: 150, latency: 0, jitter: 0, loss: 0, seed: 1,
   denmValidity: 600, repetitionInterval: 0, repetitionDuration: 0,
   cam: true, camMode: 'etsi', camCheck: 0.05, camRate: 10,
 };
@@ -42,11 +43,23 @@ export const SCENARIO_DEFAULTS = {
 const MOTION_NOTE = 'Model, not vehicle physics: speed changes linearly toward the target speed. '
   + 'When a vehicle reaches the rear of the vehicle ahead, both stop at once (collision).';
 
+// Lanes: model parameter, all lanes straight and parallel, no lane changes.
+export const LANE_WIDTH = 3.5; // m
+// Lateral position (m, positive to the left of the driving direction, i.e. up in the view) of the centre of
+// lane `lane` (1 = top) on a road of `lanes` lanes centred on y = 0.
+export function laneY(lane, lanes) {
+  return ((lanes + 1) / 2 - lane) * LANE_WIDTH;
+}
+
 // Editable parameters, used to generate the Properties editor.
 // target: which object holds the value; tab and panel: where it is shown.
 // max: a number, or the name of a scenario key that bounds it.
 export const PARAMS = [
   { target: 'scenario', tab: 'scenario', panel: 'Road', key: 'roadLength', label: 'Length', unit: 'm', min: 100, max: 5000, step: 10 },
+  { target: 'scenario', tab: 'scenario', panel: 'Road', key: 'lanes', label: 'Lanes', unit: '', min: 1, max: 4, step: 1,
+    note: 'Model: straight parallel lanes, 3.5 m wide, numbered from the top of the view (not the ETSI LanePosition '
+      + 'numbering); vehicles keep their lane. Collisions and brake lights concern the vehicle ahead in the same lane; '
+      + 'an EEBL warning is relevant only if its event position lies in the receiver\'s lane (within 1.75 m of the lane centre).' },
   { target: 'scenario', tab: 'scenario', panel: 'Time', key: 'timeStep', label: 'Time step', unit: 's', min: 0.01, max: 1, step: 0.01 },
   { target: 'scenario', tab: 'scenario', panel: 'Drivers', key: 'mode', type: 'choice', label: 'Reaction',
     options: [['none', 'None (drivers do not react)'], ['sensor', 'Sensor only (brake lights ahead)'], ['eebl', 'Sensor + EEBL warning']] },
@@ -84,6 +97,7 @@ export const PARAMS = [
       + 'T_GenCamMin), the first CAM at the start, no DCC. CAMs are shown, they do not change how drivers react. '
       + 'Each vehicle can override the mode in Properties > V2X live.' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'x', label: 'Start position', unit: 'm', min: 0, max: 'roadLength', step: 1 },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'lane', label: 'Lane', unit: '', min: 1, max: 'lanes', step: 1 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'speed', label: 'Initial speed', unit: 'm/s', min: 0, max: 70, step: 0.5 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'targetSpeed', label: 'Target speed', unit: 'm/s', min: 0, max: 70, step: 0.5, disabledBy: 'profile' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'accel', label: 'Acceleration', unit: 'm/s²', min: 0.1, max: 10, step: 0.1, disabledBy: 'profile',
@@ -144,6 +158,16 @@ export function speedAt(v, x0, x) {
 }
 
 const SAMPLES = 16; // gap samples per step for the collision search
+
+// Vehicles grouped by lane, each group front to back (positions at the start of the step).
+function byLane(vehicles) {
+  const lanes = new Map();
+  for (const v of vehicles) {
+    if (!lanes.has(v.lane)) lanes.set(v.lane, []);
+    lanes.get(v.lane).push(v);
+  }
+  return [...lanes.values()].map((g) => g.sort((a, b) => b.x - a.x));
+}
 
 // Motion of a vehicle during one step, s in [0, dt]. Target/accel model: constant acceleration until
 // the target speed is reached (possibly inside the step), then constant speed. Speed profile: constant
@@ -253,6 +277,7 @@ export class Simulation {
       ...v,
       targetSpeed: v.targetSpeed ?? v.speed ?? VEHICLE_DEFAULTS.targetSpeed, // default: keep the initial speed
       profile: v.profile ? [...v.profile].sort((a, b) => a.s - b.s) : undefined, // the setup keeps the user's order
+      lane: Math.min(Math.max(1, Math.round(v.lane ?? 1)), this.scenario.lanes ?? 1), // a lane that exists
       x0: v.x,
       speed0: v.speed ?? VEHICLE_DEFAULTS.speed,
     }));
@@ -300,10 +325,11 @@ export class Simulation {
   // all pairs is applied first (both stop there, model), then the search repeats with the frozen
   // motion, so several collisions in one step happen in time order. this.minGap keeps the smallest gap.
   findCollisions(onRoad, motion, t0, dt) {
-    const order = [...onRoad].sort((a, b) => b.x - a.x);
     const pairs = [];
-    for (let i = 0; i + 1 < order.length; i++) {
-      if (!(order[i].crashed && order[i + 1].crashed)) pairs.push({ lead: order[i], f: order[i + 1] });
+    for (const order of byLane(onRoad)) {
+      for (let i = 0; i + 1 < order.length; i++) {
+        if (!(order[i].crashed && order[i + 1].crashed)) pairs.push({ lead: order[i], f: order[i + 1] });
+      }
     }
     const gapOf = (p) => (s) => posAt(motion.get(p.lead), s) - p.lead.length - posAt(motion.get(p.f), s);
     const firstContact = (p) => {
@@ -418,8 +444,7 @@ export class Simulation {
   // (hard braking, on until it stops and while it stands) or a crashed vehicle, within sensorRange.
   detectBrakeLights(onRoad, motion, t0, dt) {
     const sc = this.scenario;
-    const order = [...onRoad].sort((a, b) => b.x - a.x);
-    for (let i = 0; i + 1 < order.length; i++) {
+    for (const order of byLane(onRoad)) for (let i = 0; i + 1 < order.length; i++) {
       const lead = order[i];
       const f = order[i + 1];
       const visible = lead.hardAt !== undefined || lead.crashed;
@@ -467,6 +492,7 @@ export class Simulation {
     v.denmSeq = (v.denmSeq ?? 0) + 1;
     const denm = {
       actionId: `${v.id}/${v.denmSeq}`, stationId: v.id, eventType: EEBL_EVENT,
+      eventPosition: { x: posAt(motion.get(v), at - t0), y: laneY(v.lane, this.scenario.lanes ?? 1) },
       detectionTime: at, referenceTime: at, validityDuration: sc.denmValidity ?? DEFAULT_VALIDITY, termination: null,
     };
     this.log.add(at, 'DENM', `V${v.id} triggers EEBL DENM ${denm.actionId}`);
@@ -507,6 +533,13 @@ export class Simulation {
       const r = receiveDenm(u.denmTable, ev.denm, ev.t);
       if (r.action === 'discard') return;
       if (r.action === 'create' && ev.denm.eventType === EEBL_EVENT) {
+        // relevance (application): the event lies in the receiver's lane
+        const dy = Math.abs(ev.denm.eventPosition.y - laneY(u.lane, this.scenario.lanes ?? 1));
+        if (dy > LANE_WIDTH / 2 + 1e-9) {
+          u.ignored = (u.ignored ?? 0) + 1;
+          this.log.add(ev.t, 'EEBL', `V${u.id} receives ${ev.denm.actionId} from V${ev.denm.stationId}: not relevant (other lane)`);
+          return;
+        }
         u.denmInformed = (u.denmInformed ?? 0) + 1;
         u.eeblAt ??= ev.t;
         this.log.add(ev.t, 'EEBL', `V${u.id} receives ${ev.denm.actionId} from V${ev.denm.stationId}`);

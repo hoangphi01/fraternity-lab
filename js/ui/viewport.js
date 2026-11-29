@@ -114,7 +114,8 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
       const [w, h] = renderer.size();
       const x = Math.round(toWorld(view, w, h, sx, sy)[0] - drag.offset); // 1 m steps, like the Start position field
       drag.moved = true;
-      onMoveVehicle(drag.id, x);
+      onMoveVehicle(drag.id, x, renderer.laneAt(getSim(), view, sy)); // up or down: another lane
+      canvas.style.cursor = 'grabbing';
     }
   });
 

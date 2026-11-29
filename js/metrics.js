@@ -1,5 +1,5 @@
 // Metrics of a finished (or paused) run, computed from the recorded history, and CSV export.
-// Gap: distance from the front of a follower to the rear of the vehicle ahead.
+// Gap: distance from the front of a follower to the rear of the vehicle ahead in the same lane.
 // TTC (time to collision): gap / closing speed, only while the follower is faster.
 
 export function computeMetrics(sim) {
@@ -8,7 +8,8 @@ export function computeMetrics(sim) {
   const L = sim.scenario.roadLength;
   const ids = sim.vehicles.map((v) => v.id);
   const len = {};
-  for (const v of sim.vehicles) len[v.id] = v.length;
+  const lane = {};
+  for (const v of sim.vehicles) { len[v.id] = v.length; lane[v.id] = v.lane ?? 1; }
 
   let minGap = null;
   let minTTC = null;
@@ -16,10 +17,11 @@ export function computeMetrics(sim) {
   for (let i = 0; i < n; i++) {
     onRoad.length = 0;
     for (const id of ids) if (H.x[id][i] < L) onRoad.push(id);
-    onRoad.sort((a, b) => H.x[b][i] - H.x[a][i]); // front to back
+    onRoad.sort((a, b) => lane[a] - lane[b] || H.x[b][i] - H.x[a][i]); // by lane, front to back
     for (let k = 0; k + 1 < onRoad.length; k++) {
       const lead = onRoad[k];
       const f = onRoad[k + 1];
+      if (lane[lead] !== lane[f]) continue; // the vehicle ahead is in the same lane only
       const gap = H.x[lead][i] - len[lead] - H.x[f][i];
       if (!minGap || gap < minGap.value) minGap = { value: gap, t: H.t[i], follower: f, lead };
       const closing = H.v[f][i] - H.v[lead][i];
