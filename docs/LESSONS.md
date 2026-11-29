@@ -32,7 +32,7 @@ Newest first. Each entry: what happened, why, and the rule we keep from it.
 
 ## 2026-11-29: a new random draw must not move the old ones
 - **What:** CAM loss and jitter need random numbers; drawing them from the EEBL generator would have changed every DENM loss and delay, so old links and examples would give other results.
-- **Rule:** each new random effect gets its own seeded generator (derived from the scenario seed); a test checks that the DENM traffic is identical when the CAM rate changes.
+- **Rule:** each new random effect gets its own seeded generator (derived from the scenario seed); a test checks that the DENM traffic is identical when the CAM rate changes. The same holds inside one effect: the measurement errors of DENMs and of CAMs use two sequences, so changing the CAM rate does not change the error of any DENM.
 
 ## 2026-11-29: a test that expected the wrong value
 - **What:** the vehicle-card test expected V3 to hold 1 DENM at 3 s; the tool showed 2, and the tool was right.

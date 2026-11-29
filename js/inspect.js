@@ -24,7 +24,7 @@ export function vehicleFacts(sim, id) {
       ['Warned at', sec(v.warnedAt)],
       ['Brakes at', v.brakeStart === undefined ? '—' : `${sec(v.brakeStart)} · ${CAUSE[v.brakeCause] ?? ''}`],
       ['Crashed at', sec(v.crashedAt)],
-      ['V2X', v.equipped ? `equipped · ${v.denmTable?.size ?? 0} DENM received` : 'not equipped'],
+      ['V2X', v.equipped ? `equipped · ${v.denmTable?.size ?? 0} DENM received${v.ignored ? ` · ${v.ignored} not relevant` : ''}${v.missed ? ` · ${v.missed} missed` : ''}${v.falseAlarm ? ' · false alarm' : ''}` : 'not equipped'],
       ['CAM', camLine(sim, v)],
     ],
   };

@@ -13,6 +13,8 @@ const METRICS_1D = [
   { key: 'minGap', label: 'Min gap', unit: 'm' },
   { key: 'minTTC', label: 'Min TTC', unit: 's' },
   { key: 'collisionTime', label: 'Collision time', unit: 's' },
+  { key: 'missed', label: 'EEBL warnings missed', unit: 'count' },
+  { key: 'falseAlarm', label: 'EEBL false alarms', unit: 'count' },
 ];
 const METRICS_2D = [
   { key: 'avoided', label: 'Collisions avoided by EEBL', unit: 'count', get: (c) => c.avoided },

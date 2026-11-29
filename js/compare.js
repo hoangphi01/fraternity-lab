@@ -16,6 +16,8 @@ function summary(scenario) {
     minGap: m.minGap?.value ?? null,
     minTTC: m.minTTC?.value ?? null,
     safe: m.collisions.length === 0,
+    missed: m.warnings.missed,
+    falseAlarm: m.warnings.falseAlarm,
     vehicles: sim.vehicles.map((v) => ({ id: v.id, brakeStart: v.brakeStart ?? null, cause: v.brakeCause ?? null, warnedAt: v.warnedAt ?? null, crashed: Boolean(v.crashed) })),
   };
 }

@@ -1,6 +1,6 @@
 // Simulation core: state and time stepping only, no drawing and no DOM.
 import { SILENT_LOG } from './log.js';
-import { mulberry32 } from './random.js';
+import { mulberry32, gaussian } from './random.js';
 import { EEBL_EVENT, DEFAULT_VALIDITY, repetitionTimes, receiveDenm } from './denm.js';
 import { createCamGenerator, createCamRecord } from './cam.js';
 // Kept separate so that recorded runs (ROS bag, pcap) can later be replayed through the same view.
@@ -38,6 +38,7 @@ export const SCENARIO_DEFAULTS = {
   lanes: 1, mode: 'none', hardBrake: 4, sensorRange: 150, latency: 0, jitter: 0, loss: 0, seed: 1,
   denmValidity: 600, repetitionInterval: 0, repetitionDuration: 0,
   cam: true, camMode: 'etsi', camCheck: 0.05, camRate: 10,
+  posErrorLon: 0, posErrorLat: 0, speedError: 0,
 };
 
 const MOTION_NOTE = 'Model, not vehicle physics: speed changes linearly toward the target speed. '
@@ -85,6 +86,15 @@ export const PARAMS = [
     note: 'Model parameters, not from a standard. Each EEBL warning (and each CAM) to a vehicle is lost with probability Loss; otherwise '
       + 'it arrives after Latency + Jitter × u (u uniform in [0, 1)). Brake lights have no delay. Random numbers come from '
       + 'the seed (CAMs use their own sequence, so they do not change the EEBL results), so a run can be reproduced.' },
+  { target: 'scenario', tab: 'channel', panel: 'Measurement error (model)', key: 'posErrorLon', label: 'Position σ, along', unit: 'm', min: 0, max: 20, step: 0.1 },
+  { target: 'scenario', tab: 'channel', panel: 'Measurement error (model)', key: 'posErrorLat', label: 'Position σ, across', unit: 'm', min: 0, max: 5, step: 0.05 },
+  { target: 'scenario', tab: 'channel', panel: 'Measurement error (model)', key: 'speedError', label: 'Speed σ', unit: 'm/s', min: 0, max: 5, step: 0.1,
+    note: 'Model parameters, not values of a standard: enter the accuracy of the positioning you want to test. Each '
+      + 'message carries an independent Gaussian error with these standard deviations on what the sender reports: '
+      + 'the DENM event position and the CAM position and speed. The receiver knows its own position exactly. Along the '
+      + 'road, the error shifts the area behind the event that the DENM reaches; across, it can put the event into another '
+      + 'lane: a warning for the own lane is then missed, or a vehicle in another lane brakes for nothing (false alarm). '
+      + 'Errors have their own random numbers (one sequence for DENMs, one for CAMs).' },
   { target: 'scenario', tab: 'channel', panel: 'CAM (EN 302 637-2)', key: 'cam', type: 'toggle', label: 'CAM enabled' },
   { target: 'scenario', tab: 'channel', panel: 'CAM (EN 302 637-2)', key: 'camMode', type: 'choice', label: 'Mode',
     options: [['etsi', 'ETSI 6.1.3 (dynamic)'], ['fixed', 'Fixed rate']] },
@@ -299,6 +309,8 @@ export class Simulation {
     this.camChecked = -1;
     this.camRng = mulberry32((this.scenario.seed ^ 0x5bd1e995) >>> 0);
     this.cam = createCamRecord();
+    this.denmErrRng = mulberry32((sc.seed ^ 0x27d4eb2f) >>> 0); // measurement errors of DENMs
+    this.camErrRng = mulberry32((sc.seed ^ 0x165667b1) >>> 0);  // and of CAMs
     this.collisions = []; // { t, follower, lead, closing }
     this.minGap = null;   // { value, t, follower, lead }: smallest gap, also inside steps
     // History stored by column (plain number arrays, one per vehicle): compact, and easy to plot or export.
@@ -495,6 +507,10 @@ export class Simulation {
       eventPosition: { x: posAt(motion.get(v), at - t0), y: laneY(v.lane, this.scenario.lanes ?? 1) },
       detectionTime: at, referenceTime: at, validityDuration: sc.denmValidity ?? DEFAULT_VALIDITY, termination: null,
     };
+    // measurement error of the reported event position (model): along the road it moves the destination area
+    denm.errLon = sc.posErrorLon > 0 ? sc.posErrorLon * gaussian(this.denmErrRng) : 0;
+    if (sc.posErrorLat > 0) denm.eventPosition.y += sc.posErrorLat * gaussian(this.denmErrRng);
+    denm.eventPosition.x += denm.errLon;
     this.log.add(at, 'DENM', `V${v.id} triggers EEBL DENM ${denm.actionId}`);
     this.transmit(v, denm, at, onRoad, motion, t0);
     for (const t of repetitionTimes(denm, sc.repetitionInterval, sc.repetitionDuration)) this.queue.push({ t, type: 'tx', v, denm });
@@ -505,7 +521,7 @@ export class Simulation {
   transmit(v, denm, at, onRoad, motion, t0) {
     const sc = this.scenario;
     const pos = (u) => posAt(motion.get(u), at - t0);
-    const xv = pos(v);
+    const xv = pos(v) + (denm.errLon ?? 0); // the area is set from the reported position
     this.messages.push({ kind: 'tx', t: at, from: v.id, actionId: denm.actionId });
     for (const u of onRoad) {
       if (u === v || !u.equipped || u.crashed) continue;
@@ -535,10 +551,16 @@ export class Simulation {
       if (r.action === 'create' && ev.denm.eventType === EEBL_EVENT) {
         // relevance (application): the event lies in the receiver's lane
         const dy = Math.abs(ev.denm.eventPosition.y - laneY(u.lane, this.scenario.lanes ?? 1));
+        const sameLane = this.vehicles.find((o) => o.id === ev.denm.stationId)?.lane === u.lane; // truth, for counting
         if (dy > LANE_WIDTH / 2 + 1e-9) {
           u.ignored = (u.ignored ?? 0) + 1;
-          this.log.add(ev.t, 'EEBL', `V${u.id} receives ${ev.denm.actionId} from V${ev.denm.stationId}: not relevant (other lane)`);
+          if (sameLane) u.missed = (u.missed ?? 0) + 1;
+          this.log.add(ev.t, 'EEBL', `V${u.id} receives ${ev.denm.actionId} from V${ev.denm.stationId}: not relevant (other lane)${sameLane ? ' — missed: the reported position is off by the error' : ''}`);
           return;
+        }
+        if (!sameLane) {
+          u.falseAlarm = (u.falseAlarm ?? 0) + 1;
+          this.log.add(ev.t, 'EEBL', `V${u.id}: false alarm, the reported event position falls into its lane`);
         }
         u.denmInformed = (u.denmInformed ?? 0) + 1;
         u.eeblAt ??= ev.t;
@@ -568,7 +590,10 @@ export class Simulation {
       if (!why) continue;
       const h = Math.min(1e-3, dt);
       const accel = s >= h ? (speed - velAt(m, s - h)) / h : (velAt(m, s + h) - speed) / h;
-      const tx = this.cam.send(tc, v.id, x, speed, accel, why);
+      // reported position and speed with the measurement error (model); the radio range uses the true positions
+      const ex = sc.posErrorLon > 0 ? sc.posErrorLon * gaussian(this.camErrRng) : 0;
+      const es = sc.speedError > 0 ? sc.speedError * gaussian(this.camErrRng) : 0;
+      const tx = this.cam.send(tc, v.id, x + ex, speed + es, accel, why);
       for (const u of receivers) {
         if (u === v || Math.abs(posAt(motion.get(u), s) - x) > sc.range) continue;
         if (sc.loss > 0 && this.camRng() < sc.loss) { this.cam.receive(tx, u.id, tc, true); continue; }

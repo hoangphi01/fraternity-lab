@@ -33,6 +33,8 @@ export function runSweep(scenario, param, values) {
       collisionTime: m.collisions[0]?.t ?? null,
       minGap: m.minGap?.value ?? null,
       minTTC: m.minTTC?.value ?? null,
+      missed: m.warnings.missed,
+      falseAlarm: m.warnings.falseAlarm,
     };
   });
 }

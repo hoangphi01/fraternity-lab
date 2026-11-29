@@ -42,7 +42,11 @@ export function computeMetrics(sim) {
     maxSpeed: Math.max(...H.v[v.id]),
     crashedAt: v.crashedAt ?? null,
   }));
-  return { time: sim.time, collisions: sim.collisions.slice(), minGap, minTTC, vehicles };
+  // EEBL warnings not acted on because the event was in another lane, and the ones decided wrongly because
+  // of the position error (missed in the own lane, false alarm in another lane)
+  const sum = (k) => sim.vehicles.reduce((a, v) => a + (v[k] ?? 0), 0);
+  const warnings = { ignored: sum('ignored'), missed: sum('missed'), falseAlarm: sum('falseAlarm') };
+  return { time: sim.time, collisions: sim.collisions.slice(), minGap, minTTC, vehicles, warnings };
 }
 
 export function toCSV(sim) {

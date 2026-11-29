@@ -51,6 +51,7 @@ export function createResults(root, { getSim, getScenario, isPlaying, getStamp, 
         row('First collision (s)', (r) => f2(r.firstCollisionAt)),
         row('Min gap (m)', (r) => f1(r.minGap)),
         row('Min TTC (s)', (r) => f2(r.minTTC)),
+        row('EEBL missed / false', (r) => (r === sensor ? '—' : `${r.missed} / ${r.falseAlarm}`)),
       ]));
       // per vehicle: when the driver brakes in each mode, and how much earlier with EEBL
       const cause = (c) => ({ event: 'brake event', lights: 'brake lights', EEBL: 'EEBL warning' }[c] ?? '');
@@ -95,6 +96,10 @@ export function createResults(root, { getSim, getScenario, isPlaying, getStamp, 
     stat('Collisions', String(m.collisions.length), m.collisions.length ? `first at ${f2(m.collisions[0].t)} s` : 'none', m.collisions.length > 0);
     stat('Min gap', m.minGap ? `${f1(m.minGap.value)} m` : '—', m.minGap ? `V${m.minGap.follower} → V${m.minGap.lead} at ${f2(m.minGap.t)} s` : 'needs 2 vehicles');
     stat('Min TTC', m.minTTC ? `${f2(m.minTTC.value)} s` : '—', m.minTTC ? `V${m.minTTC.follower} → V${m.minTTC.lead} at ${f2(m.minTTC.t)} s` : 'no vehicle closing in');
+    const w = m.warnings;
+    if (sim.scenario.mode === 'eebl' || w.ignored || w.falseAlarm) {
+      stat('EEBL relevance', `${w.missed} missed · ${w.falseAlarm} false`, `${w.ignored} ignored (other lane) · position error`, w.missed + w.falseAlarm > 0);
+    }
 
     if (m.collisions.length) {
       root.appendChild(el('h3', null, 'Collisions'));
