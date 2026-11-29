@@ -23,6 +23,7 @@ import { parsePositionsCSV, buildRecording, scenarioFromRecording, compareRecord
 import { scenarioId } from './stamp.js';
 import { createConsole } from './ui/console.js';
 import { createSweepView } from './ui/sweepview.js';
+import { seekTo } from './seek.js';
 import { createCommands } from './commands.js';
 
 
@@ -93,7 +94,18 @@ const outliner = createOutliner($('outliner'), {
   onContextMenu: (c) => showContextMenu(c),
 });
 
-const timeline = createTimeline($('timeline'), { getSim: () => sim });
+const timeline = createTimeline($('timeline'), { getSim: () => sim, onSeek: (t) => seek(t) });
+
+// seek: forward keeps stepping, backward replays from the start (deterministic core)
+function seek(t) {
+  if (playing) pause();
+  const r = seekTo(sim, scenario, t, log);
+  if (r.markers) {
+    timeline.clear();
+    for (const e of r.markers) timeline.addMarker(e);
+  }
+  refresh();
+}
 const results = createResults($('results'), {
   getSim: () => sim, getScenario: () => scenario, isPlaying: () => playing, getStamp: () => stampLine(sim.scenario),
   getRecording: () => (recording && recording.id === scenarioId(scenario) ? { ...recording, compare: () => compareRecording(recording.rec, scenario, recording.offset) } : null),
@@ -310,7 +322,7 @@ log.onChange((entry) => {
   }
   pre.textContent += EventLog.format(entry) + '\n';
   pre.scrollTop = pre.scrollHeight;
-  if (sim.started) timeline.addMarker(entry); // markers belong to the run, not to setup edits
+  if (sim.started && !/^seek to/.test(entry.message)) timeline.addMarker(entry); // markers belong to the run, not to setup edits or seeks
 });
 
 // ---------- theme: auto -> light -> dark ----------
@@ -460,6 +472,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, select')) return; // typing; number fields handle their own arrow keys
   if (e.code === 'Space') { e.preventDefault(); $('btn-play').click(); }
   else if (e.code === 'ArrowRight' && !$('btn-step').disabled) $('btn-step').click();
+  else if (e.code === 'ArrowLeft' && sim.time > 0) seek(sim.time - sim.scenario.timeStep);
   else if (e.key === 'r' || e.key === 'R') $('btn-reset').click();
   else if (e.key === 't' || e.key === 'T') $('btn-theme').click();
   else if (e.key === 'a' || e.key === 'A') { if (!$('btn-add').disabled) $('btn-add').click(); }

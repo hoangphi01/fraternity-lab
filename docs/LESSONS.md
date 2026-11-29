@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a test that never ended
+- **What:** a new seek test hung until it was stopped after 2 minutes.
+- **Why:** the test stepped `while (sim.time < 6)`, but the run finished at about 5.35 s; after that `step()` does nothing and time stops, so the loop never ended.
+- **Rule:** every loop over steps also checks `sim.finished` (and a step limit); run new tests with a time limit (`perl -e 'alarm 60; exec @ARGV' node …`).
+
 ## 2026-11-29: a drag that never ended
 - **What:** moving the mouse over the splitter (or the header of the floating chart) resized or moved it without any button pressed.
 - **Why:** each widget removed its pointermove listener only on pointerup. When the release was not seen (released outside the window, tab switch, pointer capture lost), the listener stayed, and every later move over the element dragged it.

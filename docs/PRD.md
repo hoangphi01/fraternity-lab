@@ -91,7 +91,6 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - UPER encoding of a CAM, field by field and bit by bit, from real encoder output.
 - Replay of recorded runs (ROS bag, pcap).
 - Packet loss and latency in the channel model.
-- Seek on the timeline (replay the deterministic run up to a time).
 - Free 2D placement: several lanes, lane changes, curved roads, vehicles placed anywhere on the plane (needs a 2D core). Heading, yaw rate and curvature become meaningful vehicle properties only then; on the current straight single lane they would be constant.
 - A 3D view.
 
@@ -125,6 +124,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F19 | EEBL warnings are DENMs following TS 103 831 v2.3.1 (repetition, validity, receiving table); brake lights are seen within a sensor range. |
 | F20 | A 2D sweep shows where EEBL helps: collisions avoided per cell, with intervals over seeds, without blocking the page. |
 | F21 | A recorded position log can be opened; its metrics, a derived model scenario and the recorded-vs-model comparison are shown; the file never leaves the browser. |
+| F22 | The timeline can be clicked or dragged to seek, forward and backward (the run is replayed; the result equals a fresh run to that time); ← steps back. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

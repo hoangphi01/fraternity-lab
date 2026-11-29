@@ -42,6 +42,7 @@ flowchart LR
 | Examples | `js/examples.js` | example scenarios (each runs to the end in a test) | — |
 | Metrics | `js/metrics.js` | min gap, min TTC, collisions, CSV of a run | change the run |
 | 2D sweep | `js/sweep2d.js`, `js/sweep-worker.js` | grid runs in a Web Worker, mean and interval per cell | touch the DOM |
+| Seek | `js/seek.js` | move a run to any time (replay for backward seeks) | write replayed events into the live log |
 | Recorded runs | `js/replay.js` | parse position logs, lane axis, speeds, derived scenario, recorded vs model | store or send the data anywhere |
 | Compare | `js/compare.js` | sensor-only vs EEBL runs of one scenario, verdict | change the input scenario |
 | Sweep | `js/sweep.js` | headless runs over a range of values; keeps only metrics | keep histories |

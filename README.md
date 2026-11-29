@@ -24,10 +24,11 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Command window:** `add(x, v)`, `set(id, key, value)`, `point(id, s, v)`, `run(10)`, `results`, `sweep(...)`, … (type `help`).
 - **Recorded runs:** open a simulator position log (`.csv`: `host_timestamp,ros_domain_id,x,y,z`); vehicles are projected on the lane axis, speeds come from local fits, emergency brakes are detected, and a model scenario is derived. Results compares the recording with the model and shows what sensor-only drivers and EEBL would have done. The file is read in the browser only.
 - **Parameter sweep:** 1D (one parameter, line chart) or 2D (two parameters, heatmap). A 2D cell runs the scenario with sensor-only drivers and with EEBL, over several seeds when the channel is random (mean ± 95 % interval); it runs in a Web Worker and can be stopped; export as CSV.
+- **Timeline seek:** click or drag the timeline, or press ← / →, to move the run to any time (backward seeks replay the deterministic run).
 - **Log** with simulation time and local wall-clock time, exportable as `.txt`.
 - **Self-check:** on every load the model is checked against hand-calculated answers (stopping distance, collision times at several time steps, no pass-through, safe following, speed profile, determinism); the badge in the status bar shows the result and each formula.
 - **Stamps:** every result and export shows the tool version, a scenario id and the time step; links remember the version that made them and warn when it differs.
-- Keyboard: `Space` play/pause, `→` step, `R` reset, `A` add vehicle, `Shift+D` duplicate, `Delete` remove, `F` frame selected, `Home` frame all, `T` theme.
+- Keyboard: `Space` play/pause, `←` / `→` step back / forward, `R` reset, `A` add vehicle, `Shift+D` duplicate, `Delete` remove, `F` frame selected, `Home` frame all, `T` theme.
 
 Desktop browsers only (mouse or trackpad, wide screen); phones get a notice.
 

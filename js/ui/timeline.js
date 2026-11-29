@@ -1,4 +1,5 @@
-// Timeline: time ruler, playhead and event markers of the current run.
+// Timeline: time ruler, playhead and event markers of the current run. Click or drag to seek.
+import { startDrag } from './drag.js';
 
 const TICK_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600];
 const PAD = 16; // px left and right
@@ -14,11 +15,32 @@ export function expectedEnd(scenario) {
   return t > 0 ? t : 60;
 }
 
-export function createTimeline(canvas, { getSim }) {
+export function createTimeline(canvas, { getSim, onSeek }) {
   const ctx = canvas.getContext('2d');
   let w = 0;
   let h = 0;
   let markers = [];
+  let scale = 1; // tEnd of the last drawing, to turn a pointer position into a time
+
+  // click or drag: seek (at most once per frame while dragging)
+  let pending = null;
+  const seekAt = (clientX) => {
+    const r = canvas.getBoundingClientRect();
+    pending = Math.max(0, ((clientX - r.left - PAD) / (r.width - 2 * PAD)) * scale);
+    requestAnimationFrame(() => {
+      if (pending === null) return;
+      const t = pending;
+      pending = null;
+      onSeek(t);
+    });
+  };
+  canvas.title = 'Click or drag to seek · ← → step';
+  canvas.style.cursor = 'col-resize';
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    seekAt(e.clientX);
+    startDrag(canvas, e, { move: (ev) => seekAt(ev.clientX) });
+  });
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
@@ -36,6 +58,7 @@ export function createTimeline(canvas, { getSim }) {
     if (!w) return;
     const sim = getSim();
     const tEnd = Math.max(expectedEnd(sim.scenario), sim.time) * 1.05;
+    scale = tEnd;
     const X = (t) => PAD + (t / tEnd) * (w - 2 * PAD);
     const step = TICK_STEPS.find((s) => (s / tEnd) * (w - 2 * PAD) >= 70) || 600;
 
