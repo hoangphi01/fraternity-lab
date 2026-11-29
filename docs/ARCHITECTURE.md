@@ -48,7 +48,7 @@ flowchart LR
 | Compare | `js/compare.js` | sensor-only vs EEBL runs of one scenario, verdict | change the input scenario |
 | Sweep | `js/sweep.js` | headless runs over a range of values; keeps only metrics | keep histories |
 | Command parser / commands | `js/command.js`, `js/commands.js` | tokenizer and parser (no `eval`); commands validated with `PARAMS` | evaluate code |
-| Widgets | `js/ui/dialog.js`, `floatpanel.js`, `contextmenu.js`, `numfield.js`, `fields.js` (toggle, choice), `plot.js`, `download.js`, `drag.js` (every pointer drag), `svgctx.js` (a canvas context that writes SVG), `export.js` (figures: SVG or PNG with the stamp) | reusable pieces; any new dialog, floating panel, menu, number input or chart uses them | be copied into another file |
+| Widgets | `js/ui/dialog.js`, `floatpanel.js`, `contextmenu.js`, `numfield.js`, `fields.js` (toggle, choice), `plot.js`, `download.js`, `drag.js` (every pointer drag), `svgctx.js` (a canvas context that writes SVG), `export.js` (figures: SVG or PNG with the stamp), `vehiclecard.js` (the card next to a clicked vehicle; content from `js/inspect.js`) | reusable pieces; any new dialog, floating panel, menu, number input or chart uses them | be copied into another file |
 | Wiring | `js/main.js` | selection, run loop, keyboard, theme | contain simulation rules |
 
 ## 2. Rules

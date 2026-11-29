@@ -16,6 +16,7 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Vehicles (up to 50):** initial speed, target speed and acceleration, or a **speed profile** (speed v at position s, like waypoints with speeds).
 - **Models (labelled as models):** range D for communication links; collision when a vehicle reaches the rear of the one ahead (both stop).
 - **Drivers and EEBL (models):** emergency brake events; each driver reacts after a reaction time and brakes to a stop. *Sensor only*: the driver sees the brake lights of the vehicle directly ahead. *Sensor + EEBL*: a hard-braking equipped vehicle also warns every equipped vehicle behind it within range D.
+- **Vehicle card:** click a vehicle in the viewport to see its live state next to it: position, speed, when it was warned, when and why it brakes, when it crashed, DENMs received. It follows the vehicle; Esc, × or a click on the road closes it.
 - **DENM traffic in the viewport:** each transmission, each message travelling to a receiver, arrivals and lost messages are drawn at their times (overlay Messages); seeking shows any moment again.
 - **DENM (ETSI TS 103 831 v2.3.1):** the EEBL warning is a DENM (cause 99 / sub cause 1) with actionId, detectionTime, referenceTime, validityDuration (default 600 s) and optional repetition; receivers keep a message table and discard expired, repeated and older DENMs (clause 8.4.2). A vehicle that comes into range later is warned by a repetition. Brake lights are seen within a sensor range.
 - **Channel for EEBL warnings (model):** latency, jitter and loss with a seeded random generator; the seed is part of the scenario and of the stamp.
@@ -67,6 +68,7 @@ js/sweep-worker.js       Web Worker for 2D sweeps
 js/compare.js            sensor-only vs EEBL
 js/replay.js             recorded position logs: lane axis, speeds, metrics, derived scenario
 js/denm.js               DENM model (TS 103 831 v2.3.1)
+js/inspect.js            facts shown on the vehicle card
 js/random.js             seeded random numbers
 js/selfcheck.js          self-check cases
 js/stamp.js, version.js  stamps and tool version
@@ -77,7 +79,7 @@ js/camera.js             world <-> screen transform (pure)
 js/render.js             draws the viewport
 js/ui/*.js               editors and widgets: viewport, outliner, properties, number field, timeline,
                          speed chart, results, console, sweep view, plot axes, context menu, dialog,
-                         floating panel, layout, download, SVG context, figure export
+                         floating panel, layout, download, SVG context, figure export, vehicle card
 js/main.js               wiring: selection, run loop, keyboard, theme
 test/                    tests (Node.js)
 tools/make-version.mjs   writes version.json (version + file list) for the updater

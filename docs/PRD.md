@@ -129,6 +129,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F24 | Per vehicle: warning time, braking time and its cause; in the comparison, how much earlier each driver brakes with EEBL. |
 | F25 | DENM transmissions, messages in flight, arrivals and losses are drawn in the viewport at their times. |
 | F26 | The speed chart and the sweep charts export as figures (SVG and PNG) drawn by the same code as on screen, with the stamp below. |
+| F27 | A click on a vehicle in the viewport opens a card next to it with its live state (read-only); it follows the vehicle and closes with Esc, × or a click on the road. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

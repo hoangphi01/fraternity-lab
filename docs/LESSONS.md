@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a test that expected the wrong value
+- **What:** the vehicle-card test expected V3 to hold 1 DENM at 3 s; the tool showed 2, and the tool was right.
+- **Why:** V2 also brakes hard at 2 s, so it sends its own EEBL DENM (actionId 2/1), which V3 receives too. The expectation was written from the story of the example ("V1 warns the others"), not from the model.
+- **Rule:** when a test and the tool disagree, check the model's data (`sim.messages`, the message table) before changing either; write the reason of the expected value next to it.
+
+## 2026-11-29: labels that wrapped in a narrow card
+- **What:** in the first vehicle card, "Warned at" broke onto two lines and the values touched the right edge.
+- **Why:** a fixed card width with values that may not wrap: the grid shrank the label column instead.
+- **Rule:** cards size to their content (`width: max-content` with a min and max); labels and values are `nowrap`; check the card with the longest value in a screenshot.
+
 ## 2026-11-29: an event passed as an argument
 - **What:** after `draw()` learned an optional export target (`draw({ ctx, w, h })`), the handler `select.onchange = draw` would have passed the change event as that target and drawn into nothing.
 - **Why:** DOM handlers call the function with the event; a function used as a handler must not take an optional argument with another meaning.

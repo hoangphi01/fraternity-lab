@@ -3,6 +3,8 @@ import { Simulation, defaultScenario, VEHICLE_DEFAULTS, PARAMS, newVehicle } fro
 import { EventLog, fileStamp } from './log.js';
 import { createRenderer } from './render.js';
 import { createViewport } from './ui/viewport.js';
+import { createVehicleCard } from './ui/vehiclecard.js';
+import { vehicleFacts } from './inspect.js';
 import { createProperties } from './ui/properties.js';
 import { createOutliner } from './ui/outliner.js';
 import { createTimeline } from './ui/timeline.js';
@@ -39,6 +41,8 @@ const scenario = defaultScenario(); // the editable setup; the simulation runs o
 const sim = new Simulation(scenario, log);
 
 let selectedId = null;
+let cardOpen = false; // the vehicle card of the selected vehicle (opened by a click on it in the viewport)
+const vehicleCard = createVehicleCard($('viewport-area'), { onClose: () => { cardOpen = false; refresh(); } });
 let playing = false;
 let lastFrame = 0;
 let carry = 0; // simulated seconds not yet stepped
@@ -55,6 +59,7 @@ const viewport = createViewport($('viewport'), {
   isLocked: locked,
   getSelected: () => selectedId,
   onSelect: select,
+  onVehicleClick(id) { cardOpen = true; select(id); },
   onMoveVehicle(id, x) {
     const v = scenario.vehicles.find((o) => o.id === id);
     v.x = Math.min(scenario.roadLength, Math.max(0, x));
@@ -129,6 +134,7 @@ initLayout(() => {});
 // ---------- state ----------
 
 function select(id) {
+  if (id === null || id === 'scenario') cardOpen = false;
   if (id === 'scenario') {
     selectedId = null;
     properties.setTab('scenario');
@@ -156,6 +162,8 @@ function refresh() {
   outliner.sync();
   properties.sync();
   viewport.draw({ overlays });
+  if (cardOpen && selectedId !== null) vehicleCard.show(vehicleFacts(sim, selectedId), viewport.rectOf(selectedId));
+  else vehicleCard.hide();
   timeline.draw();
   $('speed-box').hidden = !overlays.chart;
   $('speed-mode').textContent = sim.started ? 'recorded' : 'planned';
@@ -493,6 +501,7 @@ document.addEventListener('contextmenu', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, select')) return; // typing; number fields handle their own arrow keys
+  if (e.key === 'Escape' && cardOpen) { cardOpen = false; refresh(); return; }
   if (e.code === 'Space') { e.preventDefault(); $('btn-play').click(); }
   else if (e.code === 'ArrowRight' && !$('btn-step').disabled) $('btn-step').click();
   else if (e.code === 'ArrowLeft' && sim.time > 0) seek(sim.time - sim.scenario.timeStep);

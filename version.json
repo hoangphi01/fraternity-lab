@@ -1,5 +1,5 @@
 {
-  "version": "0.11.0",
+  "version": "0.12.0",
   "files": [
     "css/style.css",
     "index.html",
@@ -9,6 +9,7 @@
     "js/compare.js",
     "js/denm.js",
     "js/examples.js",
+    "js/inspect.js",
     "js/log.js",
     "js/main.js",
     "js/metrics.js",
@@ -42,6 +43,7 @@
     "js/ui/svgctx.js",
     "js/ui/sweepview.js",
     "js/ui/timeline.js",
+    "js/ui/vehiclecard.js",
     "js/ui/viewport.js",
     "js/updater.js",
     "js/version.js",

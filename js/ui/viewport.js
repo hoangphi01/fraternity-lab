@@ -2,7 +2,7 @@
 // select (click), move vehicles along the road (drag, setup only), frame all (Home).
 import { fitView, frameSpan, zoomAt, pan, toWorld } from '../camera.js';
 
-export function createViewport(canvas, { renderer, getSim, isLocked, getSelected, onSelect, onMoveVehicle, onMovePoint, onMoveEnd, onRoadLength, onContextMenu, redraw }) {
+export function createViewport(canvas, { renderer, getSim, isLocked, getSelected, onSelect, onVehicleClick, onMoveVehicle, onMovePoint, onMoveEnd, onRoadLength, onContextMenu, redraw }) {
   let view = null;
   let hoverId = null;
   let drag = null; // { kind: 'pan' | 'vehicle' | 'maybe-select', ... }
@@ -71,6 +71,8 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
         const v = getSim().vehicles.find((x) => x.id === id);
         drag = { kind: 'vehicle', id, offset: toWorld(view, w, h, sx, sy)[0] - v.x, moved: false };
         canvas.style.cursor = 'grabbing';
+      } else {
+        drag = { kind: 'click', id }; // running: vehicles cannot be moved, a press is a click
       }
       return;
     }
@@ -119,6 +121,7 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
   const end = () => {
     if (!drag) return;
     if (drag.kind === 'maybe-select') onSelect(null);
+    if (drag.kind === 'click' || (drag.kind === 'vehicle' && !drag.moved)) onVehicleClick(drag.id);
     if ((drag.kind === 'vehicle' || drag.kind === 'point') && drag.moved) onMoveEnd(drag.id);
     if (drag.kind === 'road' && drag.moved) onMoveEnd(null);
     drag = null;
@@ -152,6 +155,14 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
   return {
     frameAll,
     frameVehicle,
+    // the vehicle on screen, in pixels of the canvas parent, or null when off screen
+    rectOf(id) {
+      const r = view && renderer.rectOf(getSim(), view, id);
+      if (!r) return null;
+      const dx = canvas.offsetLeft;
+      const dy = canvas.offsetTop;
+      return { x0: r.x0 + dx, x1: r.x1 + dx, y0: r.y0 + dy, y1: r.y1 + dy };
+    },
     draw(opts) {
       if (view) renderer.draw(getSim(), view, { ...opts, selectedId: getSelected(), hoverId });
     },

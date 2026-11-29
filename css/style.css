@@ -159,6 +159,16 @@ svg.lucide { width: 16px; height: 16px; flex: none; }
   overflow: hidden;
 }
 .float-box[hidden] { display: none; }
+/* vehicle card: next to a vehicle clicked in the viewport (js/ui/vehiclecard.js) */
+.vcard { position: absolute; z-index: 5; width: max-content; min-width: 220px; max-width: 320px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); font-size: 12px; }
+.vcard[hidden] { display: none; }
+.vcard header { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 2px 0 10px; background: var(--header); border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; }
+.vcard .vc-state { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.vcard .vc-state.danger { color: var(--danger); font-weight: 600; }
+.vcard header svg.lucide { width: 14px; height: 14px; }
+.vcard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; padding: 8px 10px; }
+.vcard dt { color: var(--muted); white-space: nowrap; }
+.vcard dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .float-box header { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; background: var(--header); color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); cursor: move; }
 .float-box.dragging { opacity: 0.9; }
 .float-grip {

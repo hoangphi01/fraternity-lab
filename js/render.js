@@ -330,5 +330,13 @@ export function createRenderer(canvas) {
     return Math.abs(sx - e.x) <= 6 && sy >= e.y0 - 4 && sy <= e.y1 + 4;
   }
 
-  return { resize, draw, hit, hitPoint, hitRoadEnd, size: () => [w, h] };
+  // The vehicle on screen (canvas pixels), or null when it is not visible.
+  function rectOf(sim, view, id) {
+    const v = sim.vehicles.find((o) => o.id === id);
+    if (!v) return null;
+    const r = vehicleRect(view, v);
+    return r.x1 < 0 || r.x0 > w || r.y1 < 0 || r.y0 > h ? null : r;
+  }
+
+  return { resize, draw, hit, hitPoint, hitRoadEnd, rectOf, size: () => [w, h] };
 }
