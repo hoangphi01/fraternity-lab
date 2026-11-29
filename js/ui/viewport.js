@@ -2,7 +2,7 @@
 // select (click), move vehicles along the road (drag, setup only), frame all (Home).
 import { fitView, frameSpan, zoomAt, pan, toWorld } from '../camera.js';
 
-export function createViewport(canvas, { renderer, getSim, isLocked, getSelected, onSelect, onMoveVehicle, onMovePoint, onMoveEnd, onContextMenu, redraw }) {
+export function createViewport(canvas, { renderer, getSim, isLocked, getSelected, onSelect, onMoveVehicle, onMovePoint, onMoveEnd, onRoadLength, onContextMenu, redraw }) {
   let view = null;
   let hoverId = null;
   let drag = null; // { kind: 'pan' | 'vehicle' | 'maybe-select', ... }
@@ -50,6 +50,12 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
       return;
     }
     if (e.button !== 0) return;
+    // the end of the road (setup only): drag to change the road length
+    if (!isLocked() && renderer.hitRoadEnd(getSim(), view, sx, sy)) {
+      drag = { kind: 'road', moved: false };
+      canvas.style.cursor = 'ew-resize';
+      return;
+    }
     // a speed profile point of the selected vehicle (setup only)
     const pt = isLocked() ? -1 : renderer.hitPoint(getSim(), view, getSelected(), sx, sy);
     if (pt >= 0) {
@@ -75,7 +81,7 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
     const [sx, sy] = local(e);
     if (drag && e.buttons === 0) { end(); return; } // the release was never seen: do not keep dragging
     if (!drag) {
-      if (!isLocked() && renderer.hitPoint(getSim(), view, getSelected(), sx, sy) >= 0) { canvas.style.cursor = 'ew-resize'; return; }
+      if (!isLocked() && (renderer.hitPoint(getSim(), view, getSelected(), sx, sy) >= 0 || renderer.hitRoadEnd(getSim(), view, sx, sy))) { canvas.style.cursor = 'ew-resize'; return; }
       const id = renderer.hit(getSim(), view, sx, sy);
       if (id !== hoverId || canvas.style.cursor === 'ew-resize') {
         hoverId = id;
@@ -91,6 +97,11 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
       drag.ly = sy;
       canvas.style.cursor = 'move';
       redraw();
+    }
+    if (drag.kind === 'road') {
+      const [w, h] = renderer.size();
+      drag.moved = true;
+      onRoadLength(toWorld(view, w, h, sx, sy)[0]);
     }
     if (drag.kind === 'point') {
       const [w, h] = renderer.size();
@@ -109,6 +120,7 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
     if (!drag) return;
     if (drag.kind === 'maybe-select') onSelect(null);
     if ((drag.kind === 'vehicle' || drag.kind === 'point') && drag.moved) onMoveEnd(drag.id);
+    if (drag.kind === 'road' && drag.moved) onMoveEnd(null);
     drag = null;
     canvas.style.cursor = 'default';
     redraw();

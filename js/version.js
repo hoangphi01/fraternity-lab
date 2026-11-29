@@ -1,5 +1,5 @@
 // Tool version. Raise it with every release (see docs/GUIDE.md): results, files and links carry it.
-export const TOOL_VERSION = '0.9.0';
+export const TOOL_VERSION = '0.9.1';
 
 // Same major.minor: the model is the same, results can be compared.
 export function sameMinor(a, b) {

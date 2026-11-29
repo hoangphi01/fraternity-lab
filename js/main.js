@@ -15,6 +15,7 @@ import { downloadText } from './ui/download.js';
 import { parseScenario, serializeScenario, encodeHash, decodeHash } from './scenario-io.js';
 import { EXAMPLES } from './examples.js';
 import { TOOL_VERSION, sameMinor } from './version.js';
+import { normalize } from './numbers.js';
 import { stampLine, withStamp } from './stamp.js';
 import { runSelfCheck } from './selfcheck.js';
 import { toCSV } from './metrics.js';
@@ -64,7 +65,15 @@ const viewport = createViewport($('viewport'), {
     sim.load(scenario);
     refresh();
   },
+  onRoadLength(x) {
+    const p = PARAMS.find((q) => q.key === 'roadLength');
+    const longest = Math.max(...scenario.vehicles.map((v) => Math.max(v.x, ...(v.profile ?? []).map((q) => q.s))));
+    scenario.roadLength = normalize(Math.max(x, longest + p.step), p);
+    sim.load(scenario);
+    refresh();
+  },
   onMoveEnd(id) {
+    if (id === null) { log.add(0, 'SIM', `road length ${scenario.roadLength} m`); properties.invalidate(); return; }
     const v = scenario.vehicles.find((o) => o.id === id);
     log.add(0, `V${id}`, v.profile?.length ? `start ${v.x} m, speed points at ${v.profile.map((p) => `${p.s} m`).join(', ')}` : `moved to ${v.x} m`);
     properties.invalidate();

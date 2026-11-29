@@ -111,6 +111,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - Vehicle position `x` is the front bumper; the body is drawn behind it, the front part in `--vehicle-nose`.
 - Positions along the road are always to scale. When zoomed out, the lane (min 28 px) and vehicles (min 16 × 10 px) are drawn wider than to scale; the overlay text then says "widths not to scale".
 - Grid: minor lines at least 12 px apart (1, 2, 5, 10, … m), major lines every 5 minor; distance labels on major lines at the bottom edge.
+- The end of the road has a `--muted` handle (4 px bar); in setup it can be dragged to change the road length (never shorter than the farthest vehicle or profile point).
 - Links are arcs above the vehicles; the range of the selected vehicle is a translucent band with a dashed edge.
 - A braking vehicle shows a `--danger` brake light at its rear; a vehicle that received an EEBL warning shows an orange warning triangle above it (not for brake lights).
 - The selected vehicle has a 2 px `--select` outline; a hovered vehicle a 1 px `--muted` outline; a crashed vehicle is filled with `--danger`.

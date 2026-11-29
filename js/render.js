@@ -77,6 +77,12 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
+  // Handle at the end of the road (drag to change the road length in setup).
+  function roadEnd(view, sim) {
+    const [x, cy] = S(view, sim.scenario.roadLength, 0);
+    return { x, y0: cy - laneHalf(view) - 6, y1: cy + laneHalf(view) + 6 };
+  }
+
   // Vehicle rectangle in screen space; very small vehicles get a minimum size.
   // The front bumper stays at its true position; the body extends backwards.
   function vehicleRect(view, v) {
@@ -188,6 +194,15 @@ export function createRenderer(canvas) {
       }
     }
 
+    // road end handle
+    {
+      const e = roadEnd(view, sim);
+      ctx.fillStyle = c.muted;
+      ctx.beginPath();
+      ctx.roundRect(e.x - 2, e.y0, 4, e.y1 - e.y0, 2);
+      ctx.fill();
+    }
+
     // speed profile points of the selected vehicle: diamonds above the road with their speed
     if (sel?.profile?.length) {
       const [, cy] = S(view, 0, 0);
@@ -232,5 +247,10 @@ export function createRenderer(canvas) {
     return sel.profile.findIndex((p) => Math.abs(S(view, p.s, 0)[0] - sx) <= 7 && Math.abs(sy - y) <= 9);
   }
 
-  return { resize, draw, hit, hitPoint, size: () => [w, h] };
+  function hitRoadEnd(sim, view, sx, sy) {
+    const e = roadEnd(view, sim);
+    return Math.abs(sx - e.x) <= 6 && sy >= e.y0 - 4 && sy <= e.y1 + 4;
+  }
+
+  return { resize, draw, hit, hitPoint, hitRoadEnd, size: () => [w, h] };
 }

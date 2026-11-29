@@ -108,7 +108,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F3 | Vehicles can be added and removed (up to 50). |
 | F4 | Every event is logged with simulation time and wall-clock time in the browser's local time zone, with the UTC offset; the log can be exported as `.txt`. |
 | F5 | Selecting a vehicle (viewport or outliner) shows its settings and its communication range. |
-| F6 | In setup, vehicles can be placed by dragging them in the viewport. |
+| F6 | In setup, vehicles, speed-profile points and the end of the road can be dragged in the viewport. |
 | F7 | The viewport can be zoomed, panned and framed; areas can be resized. |
 | F8 | A speed chart shows the planned speeds in setup and the recorded speeds during a run, with collisions marked. |
 | F9 | Right-click menus offer the actions that fit the object under the cursor; the browser menu stays only where text can be copied or typed. |
