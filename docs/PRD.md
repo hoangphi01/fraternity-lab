@@ -60,6 +60,10 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - Emergency brake events; driver reaction (reaction time, brake deceleration); sensor-only (brake lights of the vehicle ahead) and sensor + EEBL (equipped vehicles within D) modes; hard-braking threshold as a model parameter.
 - Compare sensor-only vs EEBL with a verdict; example "EEBL: emergency brake, 5 vehicles" (4 collisions vs 1, hand-checked).
 
+### Milestone 0.10: channel (done)
+- Latency, jitter and loss for EEBL warnings (brake lights have no delay), seeded random numbers (mulberry32); latency, jitter, loss and seed are sweepable.
+- Sweeps report the number of collisions per run.
+
 ### Milestone 1: CAM generation
 - Show each CAM transmission as a pulse.
 - CAM generation rules of ETSI EN 302 637-2 v1.4.1, clause 6.1.3: generation interval between T_GenCamMin = 100 ms and T_GenCamMax = 1 000 ms; a new CAM when heading changes more than 4°, position more than 4 m, or speed more than 0.5 m/s since the last CAM; the N_GenCam rule.
@@ -107,6 +111,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F15 | Every result and export carries a stamp (tool version, scenario id, time step); links and files store the tool version and warn on a different major.minor. |
 | F16 | A self-check runs on load and in the tests: the core against hand-calculated answers at several time steps; any failure is shown in red. |
 | F17 | Drivers react to emergency braking: sensor only (brake lights ahead) or sensor + EEBL (equipped vehicles within D); the same scenario can be compared in both modes. |
+| F18 | EEBL warnings pass through a channel with latency, jitter and loss (seeded); with all three at 0 the results equal the run without a channel. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |
@@ -116,4 +121,4 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 ## 7. Open questions
 
 - License of the project.
-- Whether channel loss should be random (seeded) or scripted.
+- Channel loss is random with a seed (decided, Milestone 0.10); a scripted loss pattern is not planned.

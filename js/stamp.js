@@ -20,7 +20,8 @@ export function scenarioId(scenario) {
 }
 
 export function stampLine(scenario, date = new Date()) {
-  return `V2X Lab ${TOOL_VERSION} · scenario ${scenarioId(scenario)} · dt ${scenario.timeStep} s · ${localTimestamp(date).replace(/\.\d{3}/, '')}`;
+  const seed = scenario.loss > 0 || scenario.jitter > 0 ? ` · seed ${scenario.seed}` : ''; // random channel effects in use
+  return `V2X Lab ${TOOL_VERSION} · scenario ${scenarioId(scenario)} · dt ${scenario.timeStep} s${seed} · ${localTimestamp(date).replace(/\.\d{3}/, '')}`;
 }
 
 // Prefix a text export with the stamp as comment lines.

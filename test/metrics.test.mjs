@@ -36,11 +36,13 @@ assert.equal(csv[1], '0.000,100.000,10.000,50.000,20.000');
 // sweep values: inclusive, no floating-point drift
 assert.deepEqual(sweepValues(20, 22, 0.5), [20, 20.5, 21, 21.5, 22]);
 assert.deepEqual(sweepValues(0.1, 0.3, 0.1), [0.1, 0.2, 0.3]);
+assert.deepEqual(sweepValues(0, 1, 0.25), [0, 0.25, 0.5, 0.75, 1]);
 assert.throws(() => sweepValues(0, 1000, 1), /at most/);
 
 // sweep: follower target speed 10..20; equal speed is safe, faster collides
 const rows = runSweep(sc, { target: 'vehicle', id: 2, key: 'targetSpeed' }, [10, 15, 20]);
 assert.deepEqual(rows.map((r) => r.collided), [false, true, true]);
+assert.deepEqual(rows.map((r) => r.collisions), [0, 1, 1], 'number of collisions per run');
 assert.ok(rows[2].collisionTime < rows[1].collisionTime, 'faster follower collides earlier');
 assert.equal(sc.vehicles[1].targetSpeed, 20, 'the sweep does not change the input scenario');
 

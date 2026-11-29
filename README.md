@@ -16,6 +16,7 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Vehicles (up to 50):** initial speed, target speed and acceleration, or a **speed profile** (speed v at position s, like waypoints with speeds).
 - **Models (labelled as models):** range D for communication links; collision when a vehicle reaches the rear of the one ahead (both stop).
 - **Drivers and EEBL (models):** emergency brake events; each driver reacts after a reaction time and brakes to a stop. *Sensor only*: the driver sees the brake lights of the vehicle directly ahead. *Sensor + EEBL*: a hard-braking equipped vehicle also warns every equipped vehicle behind it within range D.
+- **Channel for EEBL warnings (model):** latency, jitter and loss with a seeded random generator; the seed is part of the scenario and of the stamp.
 - **Compare sensor-only vs EEBL** (Results tab or `compare`): the same scenario run both ways, with a one-line verdict.
 - **Speed chart** (floating, movable, resizable): planned speeds in setup, recorded speeds during a run.
 - **Results:** collisions, minimum gap, minimum time to collision (TTC); export the run (t, x, v of every vehicle) as CSV.

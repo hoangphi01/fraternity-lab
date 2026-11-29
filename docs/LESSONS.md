@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a sweep with step 0.25 swept 0.3, 0.5, 0.8
+- **What:** sweeping latency from 0 to 2 s in steps of 0.25 s gave values rounded to one decimal.
+- **Why:** `decimalsOf` took the position of the first significant digit (0.25 → 1) instead of the decimals written in the step (2).
+- **Rule:** count the decimals of the step as written; test helpers with steps like 0.25 and 0.125, not only powers of ten.
+
+## 2026-11-29: a summary that hid the answer
+- **What:** the latency sweep printed "collision at 4.35 s" for every value, because the first collision (V2 → V1) does not depend on latency; the number of collisions, which does, was not shown.
+- **Rule:** a sweep reports the metric that answers the question (here the number of collisions) next to the first event.
+
 ## 2026-11-29: the expected value was wrong, not the model
 - **What:** a comparison test expected EEBL to increase the minimum gap with wide spacing; the run gave the same 5.1 m in both modes.
 - **Why:** the smallest gap is between V1 and V2, and V2 is directly behind V1, so it reacts at the same time with or without EEBL. EEBL helps the vehicles further back.

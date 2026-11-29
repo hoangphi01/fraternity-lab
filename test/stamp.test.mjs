@@ -24,6 +24,8 @@ assert.notEqual(scenarioId(changed), id);
 const line = stampLine(sc, new Date('2026-11-29T12:00:00Z'));
 assert.match(line, new RegExp(`^V2X Lab ${TOOL_VERSION.replace(/\./g, '\\.')} · scenario ${id} · dt 0\\.05 s · \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d [+-]\\d\\d:\\d\\d$`));
 
+assert.match(stampLine({ ...sc, loss: 0.2, seed: 9 }), / · seed 9 · /, 'the seed is in the stamp when random channel effects are used');
+
 // links carry the tool version; old links (bare scenario) still open
 const decoded = io.decodeHash(io.encodeHash(sc));
 assert.deepEqual(decoded.scenario, sc);

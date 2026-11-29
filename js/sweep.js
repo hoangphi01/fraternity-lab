@@ -29,6 +29,7 @@ export function runSweep(scenario, param, values) {
     return {
       value,
       collided: m.collisions.length > 0,
+      collisions: m.collisions.length,
       collisionTime: m.collisions[0]?.t ?? null,
       minGap: m.minGap?.value ?? null,
       minTTC: m.minTTC?.value ?? null,

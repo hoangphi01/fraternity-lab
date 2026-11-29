@@ -1,5 +1,6 @@
 // Simulation core: state and time stepping only, no drawing and no DOM.
 import { SILENT_LOG } from './log.js';
+import { mulberry32 } from './random.js';
 // Kept separate so that recorded runs (ROS bag, pcap) can later be replayed through the same view.
 
 export const VEHICLE_DEFAULTS = {
@@ -26,7 +27,7 @@ export function newVehicle(fields) {
   return v;
 }
 
-export const SCENARIO_DEFAULTS = { mode: 'none', hardBrake: 4 };
+export const SCENARIO_DEFAULTS = { mode: 'none', hardBrake: 4, latency: 0, jitter: 0, loss: 0, seed: 1 };
 
 const MOTION_NOTE = 'Model, not vehicle physics: speed changes linearly toward the target speed. '
   + 'When a vehicle reaches the rear of the vehicle ahead, both stop at once (collision).';
@@ -45,6 +46,13 @@ export const PARAMS = [
       + 'for EEBL (TS 101 539-1, clause 6.3.4) is not used here.' },
   { target: 'scenario', tab: 'channel', panel: 'Range model', key: 'range', label: 'Range D', unit: 'm', min: 10, max: 2000, step: 10,
     note: 'Model parameter: vehicles closer than D can communicate. No loss or delay yet.' },
+  { target: 'scenario', tab: 'channel', panel: 'EEBL warnings', key: 'latency', label: 'Latency', unit: 's', min: 0, max: 2, step: 0.01 },
+  { target: 'scenario', tab: 'channel', panel: 'EEBL warnings', key: 'jitter', label: 'Jitter', unit: 's', min: 0, max: 1, step: 0.01 },
+  { target: 'scenario', tab: 'channel', panel: 'EEBL warnings', key: 'loss', label: 'Loss', unit: '', min: 0, max: 1, step: 0.01 },
+  { target: 'scenario', tab: 'channel', panel: 'EEBL warnings', key: 'seed', label: 'Seed', unit: '', min: 0, max: 999999, step: 1,
+    note: 'Model parameters, not from a standard. Each EEBL warning to a vehicle is lost with probability Loss; otherwise '
+      + 'it arrives after Latency + Jitter × u (u uniform in [0, 1)). Brake lights have no delay. Random numbers come from '
+      + 'the seed, so a run can be reproduced.' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'x', label: 'Start position', unit: 'm', min: 0, max: 'roadLength', step: 1 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'speed', label: 'Initial speed', unit: 'm/s', min: 0, max: 70, step: 0.5 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'targetSpeed', label: 'Target speed', unit: 'm/s', min: 0, max: 70, step: 0.5, disabledBy: 'profile' },
@@ -182,6 +190,7 @@ export class Simulation {
       speed0: v.speed ?? VEHICLE_DEFAULTS.speed,
     }));
     this.links = this.computeLinks();
+    this.rng = mulberry32(this.scenario.seed);
     this.collisions = []; // { t, follower, lead, closing }
     this.minGap = null;   // { value, t, follower, lead }: smallest gap, also inside steps
     // History stored by column (plain number arrays, one per vehicle): compact, and easy to plot or export.
@@ -299,13 +308,25 @@ export class Simulation {
 
       const xv = posNow(v, at);
       const behind = onRoad.filter((u) => u !== v && !u.crashed && posNow(u, at) < xv);
+      const sc = this.scenario;
       const warn = (u, how) => {
-        const t = at + u.reactionTime;
+        let arrives = at;
+        if (how === 'EEBL') {
+          // channel (model): loss, then latency + jitter; random numbers drawn in event order from the seed
+          if (sc.loss > 0 && this.rng() < sc.loss) {
+            this.log.add(at, 'EEBL', `V${v.id} -> V${u.id}: warning lost`);
+            return;
+          }
+          arrives = at + sc.latency + (sc.jitter > 0 ? sc.jitter * this.rng() : 0);
+        }
+        const t = arrives + u.reactionTime;
         if (u.braking || (u.reactAt !== undefined && u.reactAt <= t)) return;
         u.reactAt = t;
-        u.warnedAt ??= at;
-        if (how === 'EEBL') u.eeblAt ??= at;
-        this.log.add(at, how === 'EEBL' ? 'EEBL' : `V${u.id}`, how === 'EEBL' ? `V${v.id} -> V${u.id}: warning, reacts at ${t.toFixed(2)} s` : `sees the brake lights of V${v.id}, reacts at ${t.toFixed(2)} s`);
+        u.warnedAt ??= arrives;
+        if (how === 'EEBL') u.eeblAt ??= arrives;
+        this.log.add(at, how === 'EEBL' ? 'EEBL' : `V${u.id}`, how === 'EEBL'
+          ? `V${v.id} -> V${u.id}: warning${arrives > at ? ` arrives at ${arrives.toFixed(2)} s` : ''}, reacts at ${t.toFixed(2)} s`
+          : `sees the brake lights of V${v.id}, reacts at ${t.toFixed(2)} s`);
       };
       const next = behind.reduce((best, u) => (!best || posNow(u, at) > posNow(best, at) ? u : best), null);
       if (next) warn(next, 'lights');

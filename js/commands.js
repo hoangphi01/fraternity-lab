@@ -175,7 +175,7 @@ export function createCommands(app) {
       const param = scenarioParam ? { target: 'scenario', key } : { target: 'vehicle', id, key };
       const rows = runSweep(sc(), param, sweepValues(from, to, step));
       app.showSweep(param, rows);
-      return rows.map((r) => `${key} = ${r.value}: ${r.collided ? `collision at ${f(r.collisionTime, 2)} s` : 'no collision'}, min gap ${r.minGap === null ? '—' : f(r.minGap) + ' m'}, min TTC ${r.minTTC === null ? '—' : f(r.minTTC, 2) + ' s'}`).join('\n');
+      return rows.map((r) => `${key} = ${r.value}: ${r.collided ? `${r.collisions} collision${r.collisions > 1 ? 's' : ''}, first at ${f(r.collisionTime, 2)} s` : 'no collision'}, min gap ${r.minGap === null ? '—' : f(r.minGap) + ' m'}, min TTC ${r.minTTC === null ? '—' : f(r.minTTC, 2) + ' s'}`).join('\n');
     },
 
     compare() {

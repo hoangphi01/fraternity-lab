@@ -150,7 +150,7 @@ export function createRenderer(canvas) {
         ctx.fillStyle = c.danger;
         ctx.fillRect(r.x0 - 1, r.y0, 3, r.y1 - r.y0);
       }
-      if (v.eeblAt !== undefined && !v.crashed) { // received an EEBL warning
+      if (v.eeblAt !== undefined && v.eeblAt <= sim.time + 1e-9 && !v.crashed) { // an EEBL warning has arrived
         const mx = (r.x0 + r.x1) / 2;
         ctx.fillStyle = c.select;
         ctx.beginPath(); ctx.moveTo(mx, r.y0 - 14); ctx.lineTo(mx + 6, r.y0 - 4); ctx.lineTo(mx - 6, r.y0 - 4); ctx.closePath(); ctx.fill();

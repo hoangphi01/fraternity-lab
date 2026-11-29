@@ -6,6 +6,7 @@ import { normalize } from '../numbers.js';
 import { drawAxes } from './plot.js';
 
 const METRICS = [
+  { key: 'collisions', label: 'Collisions', unit: 'count' },
   { key: 'minGap', label: 'Min gap', unit: 'm' },
   { key: 'minTTC', label: 'Min TTC', unit: 's' },
   { key: 'collisionTime', label: 'Collision time', unit: 's' },
@@ -86,11 +87,11 @@ export function createSweepView(root, { getScenario, onExportCSV }) {
     t.innerHTML = '';
     const table = document.createElement('table');
     table.className = 'data';
-    table.innerHTML = `<thead><tr><th></th><th>Collision</th><th>at (s)</th><th>Min gap (m)</th><th>Min TTC (s)</th></tr></thead>`;
+    table.innerHTML = `<thead><tr><th></th><th>Collisions</th><th>first at (s)</th><th>Min gap (m)</th><th>Min TTC (s)</th></tr></thead>`;
     const body = table.createTBody();
     for (const r of rows) {
       const tr = body.insertRow();
-      for (const v of [`${name} = ${r.value}`, r.collided ? 'yes' : 'no', r.collisionTime?.toFixed(2) ?? '—', r.minGap?.toFixed(1) ?? '—', r.minTTC?.toFixed(2) ?? '—']) tr.insertCell().textContent = v;
+      for (const v of [`${name} = ${r.value}`, String(r.collisions), r.collisionTime?.toFixed(2) ?? '—', r.minGap?.toFixed(1) ?? '—', r.minTTC?.toFixed(2) ?? '—']) tr.insertCell().textContent = v;
       if (r.collided) tr.className = 'danger';
     }
     t.appendChild(table);
@@ -146,8 +147,8 @@ export function createSweepView(root, { getScenario, onExportCSV }) {
   };
   $('.sw-csv').onclick = () => {
     const name = last.param.target === 'scenario' ? last.param.key : `V${last.param.id}_${last.param.key}`;
-    const lines = [`${name},collided,collision_time_s,min_gap_m,min_ttc_s`,
-      ...last.rows.map((r) => [r.value, r.collided ? 1 : 0, r.collisionTime ?? '', r.minGap ?? '', r.minTTC ?? ''].join(','))];
+    const lines = [`${name},collisions,first_collision_s,min_gap_m,min_ttc_s`,
+      ...last.rows.map((r) => [r.value, r.collisions, r.collisionTime ?? '', r.minGap ?? '', r.minTTC ?? ''].join(','))];
     onExportCSV(lines.join('\n') + '\n');
   };
   new ResizeObserver(draw).observe(canvas);
