@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a model choice that cancelled the warning it was meant to repeat
+- **What:** the first DENM model sent a cancellation when the braking vehicle had stopped. A vehicle that came into range later was never warned, because the repetitions stopped with the cancellation.
+- **Why:** "stopped" looked like "event over", but a vehicle standing after emergency braking is still a hazard; repetition exists so that vehicles entering the area later are informed (TS 103 831 v2.3.1, 6.1.2.3). The real end condition of EEBL is in TS 101 539-1, which we do not have.
+- **Rule:** do not invent the end of an event that the standard defines elsewhere; leave it out, say so, and keep a test for the case the feature exists for (here: late entry warned by a repetition).
+
+## 2026-11-29: brake lights seen from any distance, but only once
+- **What:** the first sensor model let the driver directly behind see the brake lights at the moment braking started, at any distance, and never later; a driver approaching a stopped vehicle never reacted.
+- **Rule:** perception is a condition over time (gap ≤ sensor range while the lights are on), checked continuously, not an event at one instant.
+
 ## 2026-11-29: a sweep with step 0.25 swept 0.3, 0.5, 0.8
 - **What:** sweeping latency from 0 to 2 s in steps of 0.25 s gave values rounded to one decimal.
 - **Why:** `decimalsOf` took the position of the first significant digit (0.25 → 1) instead of the decimals written in the step (2).

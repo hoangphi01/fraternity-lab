@@ -1,6 +1,7 @@
 // Simulation core: state and time stepping only, no drawing and no DOM.
 import { SILENT_LOG } from './log.js';
 import { mulberry32 } from './random.js';
+import { EEBL_EVENT, DEFAULT_VALIDITY, repetitionTimes, receiveDenm } from './denm.js';
 // Kept separate so that recorded runs (ROS bag, pcap) can later be replayed through the same view.
 
 export const VEHICLE_DEFAULTS = {
@@ -27,7 +28,10 @@ export function newVehicle(fields) {
   return v;
 }
 
-export const SCENARIO_DEFAULTS = { mode: 'none', hardBrake: 4, latency: 0, jitter: 0, loss: 0, seed: 1 };
+export const SCENARIO_DEFAULTS = {
+  mode: 'none', hardBrake: 4, sensorRange: 150, latency: 0, jitter: 0, loss: 0, seed: 1,
+  denmValidity: 600, repetitionInterval: 0, repetitionDuration: 0,
+};
 
 const MOTION_NOTE = 'Model, not vehicle physics: speed changes linearly toward the target speed. '
   + 'When a vehicle reaches the rear of the vehicle ahead, both stop at once (collision).';
@@ -44,6 +48,15 @@ export const PARAMS = [
     note: 'Model parameters. A vehicle braking at least this hard is seen by the driver behind (brake lights) and, '
       + 'if equipped, sends an EEBL warning to equipped vehicles behind it within range D. The ETSI trigger condition '
       + 'for EEBL (TS 101 539-1, clause 6.3.4) is not used here.' },
+  { target: 'scenario', tab: 'scenario', panel: 'Drivers', key: 'sensorRange', label: 'Sensor range', unit: 'm', min: 5, max: 500, step: 5,
+    note: 'Model parameter: a driver sees the brake lights of the vehicle ahead (or a crashed vehicle) when the gap is at most this distance.' },
+  { target: 'scenario', tab: 'channel', panel: 'DENM (TS 103 831)', key: 'denmValidity', label: 'validityDuration', unit: 's', min: 1, max: 86400, step: 1 },
+  { target: 'scenario', tab: 'channel', panel: 'DENM (TS 103 831)', key: 'repetitionInterval', label: 'repetitionInterval', unit: 's', min: 0, max: 10, step: 0.1 },
+  { target: 'scenario', tab: 'channel', panel: 'DENM (TS 103 831)', key: 'repetitionDuration', label: 'repetitionDuration', unit: 's', min: 0, max: 600, step: 1,
+    note: 'ETSI TS 103 831 v2.3.1: validityDuration defaults to 600 s (8.2.1.5); repetition only when both interval and duration '
+      + 'are above 0, from referenceTime, never longer than the validity (6.1.2.3, 8.2.1.5). Receivers keep a message table and '
+      + 'discard expired, repeated and older DENMs (8.4.2); the SSP check is not modelled. Model choices: the DENM is triggered '
+      + 'when hard braking starts; no termination is sent (the end of an EEBL event is defined in TS 101 539-1, not used here).' },
   { target: 'scenario', tab: 'channel', panel: 'Range model', key: 'range', label: 'Range D', unit: 'm', min: 10, max: 2000, step: 10,
     note: 'Model parameter: vehicles closer than D can communicate. No loss or delay yet.' },
   { target: 'scenario', tab: 'channel', panel: 'EEBL warnings', key: 'latency', label: 'Latency', unit: 's', min: 0, max: 2, step: 0.01 },
@@ -191,6 +204,8 @@ export class Simulation {
     }));
     this.links = this.computeLinks();
     this.rng = mulberry32(this.scenario.seed);
+    this.queue = []; // pending DENM events: { t, type: 'tx' | 'rx', ... }
+    for (const v of this.vehicles) v.denmTable = new Map(); // receiving ITS-S message table (TS 103 831, 8.4.1.6)
     this.collisions = []; // { t, follower, lead, closing }
     this.minGap = null;   // { value, t, follower, lead }: smallest gap, also inside steps
     // History stored by column (plain number arrays, one per vehicle): compact, and easy to plot or export.
@@ -283,55 +298,130 @@ export class Simulation {
     }
   }
 
-  // Emergency braking and driver reactions inside the step, in time order (exact event times).
-  // A vehicle starts braking at its brake event (brakeAt) or at its reaction time after a warning.
-  // A hard-braking vehicle (brake deceleration >= hardBrake) warns, depending on the mode:
-  //   sensor: the driver of the vehicle directly behind sees the brake lights;
-  //   eebl:   also every equipped vehicle behind it within range D, if it is equipped itself.
+  // Events inside the step, in time order at their exact times:
+  //   - a vehicle starts braking at its brake event (brakeAt) or at its reaction time after a warning;
+  //   - sensor (modes sensor and eebl): a driver sees the brake lights of the vehicle directly ahead (or that
+  //     vehicle stopped after a crash) when the gap is at most sensorRange, and reacts after the reaction time;
+  //   - eebl: a hard-braking equipped vehicle originates an EEBL DENM (js/denm.js); its transmissions
+  //     (first, repetitions, cancellation) reach equipped vehicles behind it within range D through the
+  //     channel; a receiver whose DEN service creates a new ACTIVE entry warns its driver.
   applyBrakeEvents(onRoad, motion, t0, dt) {
-    const mode = this.scenario.mode ?? 'none';
+    const sc = this.scenario;
+    const mode = sc.mode ?? 'none';
+    const tEnd = t0 + dt;
     const due = (v) => (v.crashed || v.braking ? Infinity : Math.min(v.brakeEvent ? Math.max(v.brakeAt, t0) : Infinity, v.reactAt ?? Infinity));
-    const posNow = (u, t) => posAt(motion.get(u), t - t0);
     for (;;) {
+      if (mode !== 'none') this.detectBrakeLights(onRoad, motion, t0, dt);
       let v = null;
-      for (const u of onRoad) if (due(u) < t0 + dt && (!v || due(u) < due(v))) v = u;
-      if (!v) break;
+      for (const u of onRoad) if (due(u) < tEnd && (!v || due(u) < due(v))) v = u;
+      let q = -1;
+      for (let i = 0; i < this.queue.length; i++) if (this.queue[i].t < tEnd && (q < 0 || this.queue[i].t < this.queue[q].t)) q = i;
+      if (!v && q < 0) break;
+      if (q >= 0 && (!v || this.queue[q].t < due(v))) {
+        this.handleQueued(this.queue.splice(q, 1)[0], onRoad, motion, t0);
+        continue;
+      }
       const at = due(v);
       const cause = v.reactAt !== undefined && v.reactAt <= at ? 'reacts' : 'emergency brake';
+      const m = motion.get(v);
       v.braking = true;
       v.brakeStart = at;
       v.targetSpeed = 0;
       v.accel = v.brakeDecel;
-      brakeFrom(motion.get(v), at - t0, v.brakeDecel);
+      brakeFrom(m, at - t0, v.brakeDecel);
       this.log.add(at, `V${v.id}`, `${cause}: brakes at ${v.brakeDecel} m/s²`);
-      if (mode === 'none' || v.brakeDecel < this.scenario.hardBrake) continue;
+      if (mode === 'eebl' && v.equipped && v.brakeDecel >= sc.hardBrake) this.originateDenm(v, at, onRoad, motion, t0);
+    }
+  }
 
-      const xv = posNow(v, at);
-      const behind = onRoad.filter((u) => u !== v && !u.crashed && posNow(u, at) < xv);
-      const sc = this.scenario;
-      const warn = (u, how) => {
-        let arrives = at;
-        if (how === 'EEBL') {
-          // channel (model): loss, then latency + jitter; random numbers drawn in event order from the seed
-          if (sc.loss > 0 && this.rng() < sc.loss) {
-            this.log.add(at, 'EEBL', `V${v.id} -> V${u.id}: warning lost`);
-            return;
-          }
-          arrives = at + sc.latency + (sc.jitter > 0 ? sc.jitter * this.rng() : 0);
+  // A driver reacts once to the vehicle directly ahead (order at the start of the step): its brake lights
+  // (hard braking, on until it stops and while it stands) or a crashed vehicle, within sensorRange.
+  detectBrakeLights(onRoad, motion, t0, dt) {
+    const sc = this.scenario;
+    const order = [...onRoad].sort((a, b) => b.x - a.x);
+    for (let i = 0; i + 1 < order.length; i++) {
+      const lead = order[i];
+      const f = order[i + 1];
+      const visible = (lead.braking && lead.brakeDecel >= sc.hardBrake) || lead.crashed;
+      if (!visible || f.lightsSeen || f.braking || f.crashed) continue;
+      const from = lead.crashed && !lead.braking ? Math.max(0, (lead.crashedAt ?? t0) - t0) : Math.max(0, lead.brakeStart - t0);
+      if (from >= dt) continue;
+      const ml = motion.get(lead);
+      const mf = motion.get(f);
+      const far = (s) => posAt(ml, s) - lead.length - posAt(mf, s) - sc.sensorRange;
+      let hit = far(from) <= 0 ? from : null;
+      for (let k = 1, prev = from; k <= SAMPLES && hit === null; k++) {
+        const s = from + ((dt - from) * k) / SAMPLES;
+        if (far(s) <= 0) {
+          let lo = prev;
+          let hi = s;
+          for (let j = 0; j < 40; j++) { const mid = (lo + hi) / 2; if (far(mid) <= 0) hi = mid; else lo = mid; }
+          hit = hi;
         }
-        const t = arrives + u.reactionTime;
-        if (u.braking || (u.reactAt !== undefined && u.reactAt <= t)) return;
-        u.reactAt = t;
-        u.warnedAt ??= arrives;
-        if (how === 'EEBL') u.eeblAt ??= arrives;
-        this.log.add(at, how === 'EEBL' ? 'EEBL' : `V${u.id}`, how === 'EEBL'
-          ? `V${v.id} -> V${u.id}: warning${arrives > at ? ` arrives at ${arrives.toFixed(2)} s` : ''}, reacts at ${t.toFixed(2)} s`
-          : `sees the brake lights of V${v.id}, reacts at ${t.toFixed(2)} s`);
-      };
-      const next = behind.reduce((best, u) => (!best || posNow(u, at) > posNow(best, at) ? u : best), null);
-      if (next) warn(next, 'lights');
-      if (mode === 'eebl' && v.equipped) {
-        for (const u of behind) if (u.equipped && xv - posNow(u, at) <= this.scenario.range) warn(u, 'EEBL');
+        prev = s;
+      }
+      if (hit === null) continue;
+      f.lightsSeen = true;
+      const at = t0 + hit;
+      this.scheduleReaction(f, at, `sees ${lead.crashed && !lead.braking ? 'the crashed' : 'the brake lights of'} V${lead.id}`);
+    }
+  }
+
+  scheduleReaction(u, at, what) {
+    const t = at + u.reactionTime;
+    if (u.braking || u.crashed || (u.reactAt !== undefined && u.reactAt <= t)) return;
+    u.reactAt = t;
+    u.warnedAt ??= at;
+    this.log.add(at, `V${u.id}`, `${what}, reacts at ${t.toFixed(2)} s`);
+  }
+
+  // AppDENM_trigger at the start of hard braking (TS 103 831 v2.3.1, 6.1.2.1-6.1.2.3, 8.2.1.5):
+  // actionId = originating station / sequence number; detectionTime = referenceTime = trigger time;
+  // repetitions from referenceTime. No termination is sent: the end of an EEBL event is defined in
+  // ETSI TS 101 539-1, which is not used here; a vehicle that stopped after emergency braking stays a hazard.
+  originateDenm(v, at, onRoad, motion, t0) {
+    const sc = this.scenario;
+    v.denmSeq = (v.denmSeq ?? 0) + 1;
+    const denm = {
+      actionId: `${v.id}/${v.denmSeq}`, stationId: v.id, eventType: EEBL_EVENT,
+      detectionTime: at, referenceTime: at, validityDuration: sc.denmValidity ?? DEFAULT_VALIDITY, termination: null,
+    };
+    this.log.add(at, 'DENM', `V${v.id} triggers EEBL DENM ${denm.actionId}`);
+    this.transmit(v, denm, at, onRoad, motion, t0);
+    for (const t of repetitionTimes(denm, sc.repetitionInterval, sc.repetitionDuration)) this.queue.push({ t, type: 'tx', v, denm });
+  }
+
+  // One transmission: every equipped vehicle behind the sender within range D gets it through the channel
+  // (model: loss with probability `loss`, otherwise delay latency + jitter·u; random numbers from the seed).
+  transmit(v, denm, at, onRoad, motion, t0) {
+    const sc = this.scenario;
+    const pos = (u) => posAt(motion.get(u), at - t0);
+    const xv = pos(v);
+    for (const u of onRoad) {
+      if (u === v || !u.equipped || u.crashed) continue;
+      const xu = pos(u);
+      if (xu >= xv || xv - xu > sc.range) continue;
+      if (sc.loss > 0 && this.rng() < sc.loss) {
+        this.log.add(at, 'DENM', `${denm.actionId} to V${u.id}: lost`);
+        continue;
+      }
+      this.queue.push({ t: at + sc.latency + (sc.jitter > 0 ? sc.jitter * this.rng() : 0), type: 'rx', u, denm });
+    }
+  }
+
+  handleQueued(ev, onRoad, motion, t0) {
+    if (ev.type === 'tx') {
+      this.transmit(ev.v, ev.denm, ev.t, onRoad, motion, t0);
+    } else if (ev.type === 'rx') {
+      const u = ev.u;
+      if (u.crashed || u.done) return;
+      const r = receiveDenm(u.denmTable, ev.denm, ev.t);
+      if (r.action === 'discard') return;
+      if (r.action === 'create' && ev.denm.eventType === EEBL_EVENT) {
+        u.denmInformed = (u.denmInformed ?? 0) + 1;
+        u.eeblAt ??= ev.t;
+        this.log.add(ev.t, 'EEBL', `V${u.id} receives ${ev.denm.actionId} from V${ev.denm.stationId}`);
+        this.scheduleReaction(u, ev.t, 'EEBL warning');
       }
     }
   }

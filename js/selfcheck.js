@@ -4,6 +4,7 @@
 import { Simulation, defaultScenario, speedAt } from './sim.js';
 import { SILENT_LOG } from './log.js';
 import { computeMetrics } from './metrics.js';
+import { repetitionTimes } from './denm.js';
 
 function run(scenario, tMax = 300) {
   const sim = new Simulation(scenario, SILENT_LOG);
@@ -79,6 +80,13 @@ export const CASES = [
         { ...veh(1, 400, 20), ...drv, brakeEvent: true, brakeAt: 1 }, { ...veh(2, 370, 20), ...drv, brakeEvent: false }] });
       return sim.collisions.length ? -1 : computeMetrics(sim).minGap.value;
     },
+  },
+  {
+    name: 'DENM repetition schedule',
+    formula: 'TS 103 831 v2.3.1, 6.1.2.3 / 8.2.1.5: from referenceTime 10 s every 1 s for 3 s → 11, 12, 13 s; limited by a 2 s validity → 4 repetitions at 0.5 s',
+    expected: 1, tolerance: 0, unit: '',
+    run: () => Number(JSON.stringify(repetitionTimes({ referenceTime: 10, detectionTime: 10, validityDuration: 600 }, 1, 3)) === '[11,12,13]'
+      && repetitionTimes({ referenceTime: 10, detectionTime: 10, validityDuration: 2 }, 0.5, 10).length === 4),
   },
   {
     name: 'Deterministic',

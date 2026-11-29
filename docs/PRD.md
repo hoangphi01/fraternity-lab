@@ -70,10 +70,12 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - Vehicle controls that change heading and speed during a run.
 - Option to compare with a fixed-rate sender.
 
-### Milestone 2: DENM lifecycle (EEBL scenario)
-- A lead vehicle brakes hard; a DENM is triggered, repeated, updated and terminated (cancellation or negation), following ETSI EN 302 637-3 v1.3.1 (AppDENM_trigger / update / termination, repetitionInterval, repetitionDuration, validityDuration, relevance and destination area).
-- Receivers inside the relevance area raise a warning.
-- Metrics: time to collision, minimum gap.
+### Milestone 2: DENM for EEBL (done, v0.6)
+- Written from ETSI TS 103 831 v2.3.1 (the DENM version used by the project), with the clause cited in the code:
+  actionId, detectionTime, referenceTime (6.1.2.2), repetition (6.1.2.3, 8.2.1.5), validityDuration default 600 s (8.2.1.5, 8.4.1.5),
+  receiving message table and protocol operation (8.4.1.6, 8.4.2). Event type: cause 99 / sub cause 1 (CDD; EN 302 637-3 v1.3.1, Table 10).
+- Not modelled: encoding, security (SSP check), DENM update by the application, termination (the end of an EEBL event is
+  defined in ETSI TS 101 539-1, which is not available here); the trigger threshold is a model parameter.
 
 ### Later
 - GeoNetworking forwarding of GeoBroadcast packets (SIMPLE and contention-based forwarding), after adding ETSI EN 302 636-4-1 as a source.
@@ -112,6 +114,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F16 | A self-check runs on load and in the tests: the core against hand-calculated answers at several time steps; any failure is shown in red. |
 | F17 | Drivers react to emergency braking: sensor only (brake lights ahead) or sensor + EEBL (equipped vehicles within D); the same scenario can be compared in both modes. |
 | F18 | EEBL warnings pass through a channel with latency, jitter and loss (seeded); with all three at 0 the results equal the run without a channel. |
+| F19 | EEBL warnings are DENMs following TS 103 831 v2.3.1 (repetition, validity, receiving table); brake lights are seen within a sensor range. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |
