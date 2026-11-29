@@ -1,16 +1,12 @@
-// Speed chart: speed of every vehicle over time. In setup it shows the planned profile (dashed),
-// during a run the recorded speeds (solid), with collisions marked. The selected vehicle is highlighted.
+// Speed chart: speed of every vehicle over time. In setup it shows the planned speeds (dashed): each
+// vehicle driving alone, computed by the core (plannedTrace). During a run: the recorded speeds (solid),
+// with collisions marked. The selected vehicle is highlighted.
 import { expectedEnd } from './timeline.js';
+import { plannedTrace } from '../sim.js';
+import { drawAxes } from './plot.js';
 
 const PAD = { l: 30, r: 30, t: 10, b: 18 };
 const NICE = [1, 2, 5, 10, 20, 50];
-
-// Planned speed at time t: linear change toward the target speed (same rule as the core, without collisions).
-export function plannedSpeed(v, t) {
-  const target = v.targetSpeed ?? v.speed;
-  const dv = target - v.speed;
-  return v.speed + Math.sign(dv) * Math.min(Math.abs(dv), (v.accel ?? 0) * t);
-}
 
 export function niceMax(v) {
   if (v <= 0) return 10;
@@ -23,6 +19,8 @@ export function createSpeedChart(canvas, { getSim, getSelected }) {
   let w = 0;
   let h = 0;
   let hoverX = null;
+  let plannedKey = null; // planned traces are recomputed only when the scenario changes
+  let plannedSeries = null;
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
@@ -39,105 +37,91 @@ export function createSpeedChart(canvas, { getSim, getSelected }) {
 
   const css = (n) => getComputedStyle(canvas).getPropertyValue(n).trim();
 
+  // One series per vehicle: { id, t: number[], v: number[] }
+  function series(sim, tEnd) {
+    if (sim.started) {
+      return sim.vehicles.map((v) => ({ id: v.id, t: sim.history.t, v: sim.history.v[v.id] }));
+    }
+    const key = JSON.stringify(sim.scenario) + tEnd;
+    if (key !== plannedKey) {
+      plannedKey = key;
+      plannedSeries = sim.scenario.vehicles.map((v) => ({ id: v.id, ...plannedTrace(sim.scenario, v, tEnd) }));
+    }
+    return plannedSeries;
+  }
+
   function draw() {
     if (!w) return;
     const sim = getSim();
     const sel = getSelected();
     const planned = !sim.started;
     const tEnd = Math.max(expectedEnd(sim.scenario), sim.time) * 1.05;
+    const all = series(sim, tEnd);
     let vTop = 0;
-    for (const v of sim.vehicles) vTop = Math.max(vTop, v.speed, v.targetSpeed);
-    for (const s of sim.history) for (const k in s.speeds) vTop = Math.max(vTop, s.speeds[k]);
+    for (const s of all) for (const v of s.v) if (v > vTop) vTop = v;
     vTop = niceMax(vTop);
-    const X = (t) => PAD.l + (t / tEnd) * (w - PAD.l - PAD.r);
-    const Y = (v) => h - PAD.b - (v / vTop) * (h - PAD.t - PAD.b);
     const c = { grid: css('--border'), muted: css('--muted'), text: css('--text'), sel: css('--select'), danger: css('--danger'), bg: css('--panel') };
 
     ctx.clearRect(0, 0, w, h);
+    const { X, Y } = drawAxes(ctx, { w, h, pad: PAD }, { min: 0, max: tEnd, unit: 's' }, { min: 0, max: vTop }, c);
 
-    // grid and axis labels
-    ctx.font = '10px system-ui, sans-serif';
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = c.grid;
-    ctx.fillStyle = c.muted;
-    ctx.textAlign = 'right';
-    for (let i = 0; i <= 4; i++) {
-      const v = (vTop / 4) * i;
-      const y = Math.round(Y(v)) + 0.5;
-      ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(w - PAD.r, y); ctx.stroke();
-      ctx.fillText(Number(v.toFixed(1)), PAD.l - 4, y + 3);
-    }
-    ctx.textAlign = 'center';
-    const tStep = [1, 2, 5, 10, 20, 30, 60, 120].find((s) => (s / tEnd) * (w - PAD.l - PAD.r) >= 40) || 300;
-    for (let t = 0; t <= tEnd; t += tStep) ctx.fillText(`${t} s`, X(t), h - 4);
-
-    // series: others first (muted), the selected vehicle last (highlighted)
-    const order = [...sim.vehicles].sort((a, b) => (a.id === sel) - (b.id === sel));
-    const step = Math.max(1, Math.ceil(sim.history.length / (w - PAD.l - PAD.r)));
-    for (const v of order) {
-      const isSel = v.id === sel;
+    // lines: others first (muted), the selected vehicle last (highlighted); at most one point per pixel
+    const ordered = [...all].sort((a, b) => (a.id === sel) - (b.id === sel));
+    for (const s of ordered) {
+      const n = s.t.length;
+      if (!n) continue;
+      const step = Math.max(1, Math.ceil(n / (w - PAD.l - PAD.r)));
+      const isSel = s.id === sel;
       ctx.strokeStyle = isSel ? c.sel : c.muted;
       ctx.lineWidth = isSel ? 2 : 1.25;
       ctx.setLineDash(planned ? [4, 3] : []);
       ctx.beginPath();
-      if (planned) {
-        for (let i = 0; i <= 60; i++) {
-          const t = (tEnd * i) / 60;
-          const px = X(t), py = Y(plannedSpeed(v, t));
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-      } else {
-        sim.history.forEach((s, i) => {
-          if (i % step && i !== sim.history.length - 1) return;
-          const px = X(s.t), py = Y(s.speeds[v.id]);
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        });
-      }
+      ctx.moveTo(X(s.t[0]), Y(s.v[0]));
+      for (let i = step; i < n; i += step) ctx.lineTo(X(s.t[i]), Y(s.v[i]));
+      ctx.lineTo(X(s.t[n - 1]), Y(s.v[n - 1]));
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    // direct labels at the end of the lines (all lines when few, otherwise only the selected one),
-    // spread vertically so they never overlap
-    const lx = (planned ? X(tEnd) : X(sim.time)) + 4;
-    const labels = order
-      .filter((v) => v.id === sel || sim.vehicles.length <= 4)
-      .map((v) => ({ v, y: Y(planned ? plannedSpeed(v, tEnd) : sim.history.at(-1).speeds[v.id]) + 3 }))
+    // direct labels at the line ends (all lines up to 4 vehicles, otherwise only the selected one), no overlap
+    const labels = ordered
+      .filter((s) => s.t.length && (s.id === sel || all.length <= 4))
+      .map((s) => ({ s, x: X(s.t.at(-1)) + 4, y: Y(s.v.at(-1)) + 3 }))
       .sort((a, b) => b.y - a.y);
-    for (let i = 1; i < labels.length; i++) labels[i].y = Math.min(labels[i].y, labels[i - 1].y - 11);
+    for (let i = 1; i < labels.length; i++) {
+      if (Math.abs(labels[i].x - labels[i - 1].x) < 24) labels[i].y = Math.min(labels[i].y, labels[i - 1].y - 11);
+    }
     ctx.textAlign = 'left';
-    for (const { v, y } of labels) {
-      ctx.fillStyle = v.id === sel ? c.sel : c.muted;
-      ctx.fillText(`V${v.id}`, lx, y);
+    for (const { s, x, y } of labels) {
+      ctx.fillStyle = s.id === sel ? c.sel : c.muted;
+      ctx.fillText(`V${s.id}`, x, y);
     }
 
     // collisions: red dot where the speed dropped to 0
-    for (const v of sim.vehicles) {
-      if (v.crashedAt === undefined) continue;
+    for (const col of sim.collisions) {
       ctx.fillStyle = c.danger;
       ctx.beginPath();
-      ctx.arc(X(v.crashedAt), Y(0), 4, 0, Math.PI * 2);
+      ctx.arc(X(col.t), Y(0), 4, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // hover: crosshair and values at that time
-    const tHover = hoverX === null ? null : ((hoverX - PAD.l) / (w - PAD.l - PAD.r)) * tEnd;
-    if (tHover !== null && tHover >= 0 && tHover <= (planned ? tEnd : sim.time)) {
-      const t = tHover;
-      let rows;
-      if (planned) {
-        rows = sim.vehicles.map((v) => [v.id, plannedSpeed(v, t)]);
-      } else {
-        const s = sim.history[Math.min(sim.history.length - 1, Math.round(t / sim.scenario.timeStep))];
-        rows = sim.vehicles.map((v) => [v.id, s.speeds[v.id]]);
-      }
+    // hover: crosshair and the values at that time
+    const t = hoverX === null ? null : ((hoverX - PAD.l) / (w - PAD.l - PAD.r)) * tEnd;
+    if (t !== null && t >= 0 && t <= tEnd) {
+      const rows = all
+        .filter((s) => s.t.length)
+        .map((s) => {
+          const i = Math.min(s.t.length - 1, Math.round(t / sim.scenario.timeStep));
+          return [s.id, s.v[i]];
+        });
       ctx.strokeStyle = c.muted;
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(Math.round(hoverX) + 0.5, PAD.t); ctx.lineTo(Math.round(hoverX) + 0.5, h - PAD.b); ctx.stroke();
       rows.sort((a, b) => (b[0] === sel) - (a[0] === sel));
       const lines = [`t = ${t.toFixed(2)} s`, ...rows.slice(0, 5).map(([id, v]) => `V${id}  ${v.toFixed(1)} m/s`)];
       if (rows.length > 5) lines.push(`+${rows.length - 5} more`);
-      const bw = 92, bh = lines.length * 13 + 6;
+      const bw = 92;
+      const bh = lines.length * 13 + 6;
       const bx = hoverX + 8 + bw > w ? hoverX - 8 - bw : hoverX + 8;
       ctx.fillStyle = c.bg;
       ctx.strokeStyle = c.grid;

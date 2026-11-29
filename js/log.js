@@ -12,6 +12,14 @@ export function localTimestamp(d) {
     + `${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
 }
 
+// Local time for file names, e.g. "2026-11-29_13-29-25".
+export function fileStamp(d = new Date()) {
+  return localTimestamp(d).slice(0, 19).replace(' ', '_').replace(/:/g, '-');
+}
+
+// A log that drops everything (headless runs: sweeps, planned traces).
+export const SILENT_LOG = { add() {} };
+
 export class EventLog {
   constructor() {
     this.entries = [];

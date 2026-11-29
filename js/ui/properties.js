@@ -59,12 +59,16 @@ export function createProperties(root, { params, getTarget, getScenario, isLocke
       const pb = panel.querySelector('.prop-panel-body');
       for (const p of list.filter((x) => x.panel === name)) {
         const obj = getTarget(p.target);
+        if (p.type === 'points') {
+          buildPoints(pb, p, obj);
+          continue;
+        }
         const max = typeof p.max === 'string' ? getScenario()[p.max] : p.max;
         const field = createNumField({
           label: p.label, unit: p.unit, min: p.min, max, step: p.step, value: obj[p.key],
           onChange: (v) => onChange(p, v),
         });
-        field.setDisabled(isLocked());
+        field.setDisabled(isLocked() || (p.disabledBy && obj[p.disabledBy]?.length > 0));
         pb.appendChild(field.el);
         if (p.note) {
           const n = document.createElement('p');
@@ -78,10 +82,50 @@ export function createProperties(root, { params, getTarget, getScenario, isLocke
     if (isLocked()) body.insertAdjacentHTML('beforeend', '<p class="hint">Locked while running. Reset to edit.</p>');
   }
 
+  // List of points (e.g. a speed profile): one row per point with a field per column, delete, add.
+  function buildPoints(parent, p, obj) {
+    const items = obj[p.key] || [];
+    const bound = (f) => ({ ...f, max: typeof f.max === 'string' ? getScenario()[f.max] : f.max });
+    const emit = (next) => onChange(p, next);
+    items.forEach((item, i) => {
+      const row = document.createElement('div');
+      row.className = 'points-row';
+      for (const f of p.fields) {
+        const b = bound(f);
+        const field = createNumField({
+          label: f.label, unit: f.unit, min: b.min, max: b.max, step: f.step, value: item[f.key],
+          onChange: (v) => emit(items.map((it, k) => (k === i ? { ...it, [f.key]: v } : it))),
+        });
+        field.setDisabled(isLocked());
+        row.appendChild(field.el);
+      }
+      const del = document.createElement('button');
+      del.className = 'icon-btn';
+      del.title = 'Remove point';
+      del.disabled = isLocked();
+      del.innerHTML = '<i data-lucide="x"></i>';
+      del.onclick = () => emit(items.filter((_, k) => k !== i));
+      row.appendChild(del);
+      parent.appendChild(row);
+    });
+    const add = document.createElement('button');
+    add.className = 'add-point';
+    add.innerHTML = '<i data-lucide="plus"></i> Add point';
+    add.disabled = isLocked() || items.length >= p.maxItems;
+    add.onclick = () => emit([...items, p.newItem(obj, getScenario())]);
+    parent.appendChild(add);
+    if (p.note) {
+      const n = document.createElement('p');
+      n.className = 'hint';
+      n.textContent = p.note;
+      parent.appendChild(n);
+    }
+  }
+
   // Rebuild only when the structure changes (not every animation frame, and not while a field is dragged).
   function sync() {
     const v = getTarget('vehicle');
-    const key = [tab, v ? v.id : '-', isLocked(), tab === 'vehicle' ? getScenario().roadLength : ''].join('|');
+    const key = [tab, v ? v.id : '-', isLocked(), tab === 'vehicle' ? getScenario().roadLength : '', v?.profile?.length ?? 0].join('|');
     for (const b of tabsEl.children) b.classList.toggle('active', b.dataset.tab === tab);
     if (key === builtKey) return;
     builtKey = key;

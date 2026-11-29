@@ -62,6 +62,10 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - Icon buttons: 26 × 24 px, transparent; active or "on" state uses `--accent-soft` and `--accent`.
 - **Number fields** (`js/ui/numfield.js`): 22 px high, label left, value and unit right; drag sideways to change (4 px per step), click to type, ‹ › on hover, arrow keys when focused. Values are clamped to min/max, rounded to the step and always shown with a dot.
 - **Context menus** (`js/ui/contextmenu.js`): min 200 px wide, `--header` background, radius 6 px, shadow; a muted title naming the object, items 26 px with icon, label and shortcut on the right, separators between groups; disabled items stay visible. Order: view actions, then edit actions, then Delete last.
+- **Dialogs** (`js/ui/dialog.js`): one modal style for every message; icon + title, muted text, buttons right; the primary button is blue; Escape closes.
+- **Floating panels** (`js/ui/floatpanel.js`): header drags the panel, the corner grip resizes it; always inside their area; position remembered.
+- **Tables** (`table.data`): numbers right-aligned with tabular digits, first column left; a row with a collision in `--danger`.
+- **Command window:** monospace 11 px; the command echo in `--accent`, errors in `--danger`.
 - Every button has a `title` with its name and shortcut, for example `Play / Pause (Space)`.
 - Disabled controls use opacity 0.4–0.5 and a not-allowed cursor; disable instead of hiding.
 
@@ -81,6 +85,10 @@ The screen is split into areas, each with its own 28 px header (title left, area
 | overlays: grid / links / range / labels | `grid-3x3`, `spline`, `radar`, `tag` |
 | timeline / log | `clock`, `scroll-text` |
 | speed chart | `chart-line` |
+| examples / open / save / share | `book-open`, `folder-open`, `save`, `share-2` |
+| results / CSV / console / sweep | `table`, `sheet`, `terminal`, `flask-conical` |
+| speed profile point | `gauge` (menu); orange diamond on the road |
+| dialog: info / error / desktop only | `info`, `triangle-alert`, `monitor` |
 | menu: frame selected / duplicate / brake to stop / add here | `focus`, `copy`, `circle-stop`, `map-pin-plus` |
 | record, export, clear | `circle-dot` (on) / `circle` (off), `download`, `eraser` |
 | panel open | `chevron-down` (rotated when closed) |

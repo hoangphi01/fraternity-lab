@@ -1,17 +1,11 @@
 // Number field: label left, value right. Drag sideways to change, click to type, ‹ › to step.
 // The value is always clamped to [min, max] and rounded to `step`; decimals use a dot.
 
+import { decimalsOf, normalize } from '../numbers.js';
+
+export { decimalsOf, normalize };
+
 const DRAG_PX_PER_STEP = 4;
-
-export function decimalsOf(step) {
-  return Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-}
-
-export function normalize(value, { min, max, step }) {
-  const v = Math.min(max, Math.max(min, value));
-  const d = decimalsOf(step);
-  return Number((Math.round(v / step) * step).toFixed(d));
-}
 
 export function createNumField({ label, unit, min, max, step, value, onChange }) {
   const opts = { min, max, step };
@@ -110,9 +104,9 @@ export function createNumField({ label, unit, min, max, step, value, onChange })
   return {
     el,
     setDisabled(b) {
-      disabled = b;
-      el.classList.toggle('disabled', b);
-      el.tabIndex = b ? -1 : 0;
+      disabled = Boolean(b); // classList.toggle(name, undefined) would flip the class instead of removing it
+      el.classList.toggle('disabled', disabled);
+      el.tabIndex = disabled ? -1 : 0;
     },
   };
 }

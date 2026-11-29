@@ -2,6 +2,52 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a speed profile that fed on itself
+- **What:** with a speed profile, a vehicle reached 25 m/s at 126 m although the profile gave about 20.7 m/s there.
+- **Why:** the interpolation started from `v.speed`, which is the *current* speed while running; every step moved the starting point, so the speed ran away. The first tests checked only the maximum speed and the stop position, so they passed.
+- **Rule:** keep initial values (`speed0`, `x0`) apart from state that changes. Test the value along the way (speed at a given position), not only the end result.
+
+## 2026-11-29: `classList.toggle(name, undefined)` flips the class
+- **What:** "Start position" and "Initial speed" were shown disabled.
+- **Why:** `a && b` gave `undefined` for parameters without `disabledBy`; `classList.toggle('disabled', undefined)` treats it as "no second argument" and toggles the class on. The first fix coerced the value but the next line still used the raw one.
+- **Rule:** pass real booleans to DOM APIs that take a "force" flag; after a fix, re-run the check that found the bug.
+
+## 2026-11-29: sorting a list while it is being edited
+- **What (avoided):** sorting the speed profile on every edit would move rows under the user's cursor and make row indices point to other points.
+- **Rule:** keep the user's order in the setup; the core sorts its own copy.
+
+## 2026-11-29: framing before layout
+- **What:** loading a scenario from a link framed the view while the canvas still had width 0, so the road was drawn at the wrong scale.
+- **Rule:** layout-dependent work waits for the first resize (`frameAll` does nothing while the size is 0).
+
+## 2026-11-29: overlapping labels and hidden markers
+- **What:** two crashed vehicles at the same place had their labels drawn on top of each other; end labels on the speed chart overlapped; a red collision marker on the timeline was hidden under a grey "finished" marker at the same time.
+- **Rule:** labels that can coincide are laid out in rows or spread; markers are drawn in order of importance (collisions last, on top).
+
+## 2026-11-29: wrong numbers in our own tests
+- **What:** a camera test expected 2 px/m for a 1048 px canvas, but (1048 − 96) / 500 = 1.904; a sweep test changed `speed` while its comment and expectations were about `targetSpeed`.
+- **Rule:** write the arithmetic of an expected value in a comment next to it; make the code under test match the intent written in the test, and when a test fails, first check whether the test itself is right.
+
+## 2026-11-29: test scripts can fail for their own reasons
+- **What:** an end-to-end script clicked "the button in the last row", which matched five buttons (the number fields have arrow buttons).
+- **Rule:** select elements in tests by a stable, unique attribute (`title`, `id`, role and name).
+
+## 2026-11-29: timestamps for people in several time zones
+- **What:** the first log used UTC (`…Z`), which is unclear when reading it next to local events; the export file name was UTC too.
+- **Rule:** show the browser's local time with the UTC offset (`2026-11-29 13:29:25.938 +01:00`), in the log and in file names.
+
+## 2026-11-29: commits that cannot be split later
+- **What:** three features were changed in the same files before committing, so they could not be split into separate commits without an interactive tool.
+- **Rule:** commit each feature when it is done and tested, with a Conventional Commits message.
+
+## 2026-11-29: commit conventions adopted late
+- **What:** the first two commits do not follow Conventional Commits; rewriting them would need a force push.
+- **Rule:** agree on conventions before the first commit; never rewrite published history.
+
+## 2026-11-29: translating open-source code changes its license
+- **What:** porting Vanetza / Vanetza-NAP (LGPLv3) code line by line to JavaScript would make the ported files LGPLv3.
+- **Rule:** implement from the ETSI text; use open-source stacks only to compare outputs.
+
 ## 2026-11-29: a default that hides a feature
 - **What:** a vehicle without an explicit target speed took the global default (20 m/s) and started to accelerate, which broke the old constant-speed tests.
 - **Rule:** a new per-object parameter defaults to the value that keeps the old behaviour (here: target speed = initial speed).
@@ -24,7 +70,7 @@ Newest first. Each entry: what happened, why, and the rule we keep from it.
 
 ## 2026-11-29: look at the page, not only at the tests
 - **What:** unit tests passed, but the first layout was hard to read.
-- **Rule:** after UI changes, take screenshots in a real engine (for example Playwright with WebKit) in light, dark and phone width, and look at them.
+- **Rule:** after UI changes, take screenshots in a real engine (for example Playwright with WebKit) in light and dark theme, and look at them.
 
 ## 2026-11-29: ES modules need HTTP
 - **What:** opening `index.html` directly from disk does not load `js/main.js`.

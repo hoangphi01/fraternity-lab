@@ -2,7 +2,7 @@
 // select (click), move vehicles along the road (drag, setup only), frame all (Home).
 import { fitView, frameSpan, zoomAt, pan, toWorld } from '../camera.js';
 
-export function createViewport(canvas, { renderer, getSim, isLocked, getSelected, onSelect, onMoveVehicle, onMoveEnd, onContextMenu, redraw }) {
+export function createViewport(canvas, { renderer, getSim, isLocked, getSelected, onSelect, onMoveVehicle, onMovePoint, onMoveEnd, onContextMenu, redraw }) {
   let view = null;
   let hoverId = null;
   let drag = null; // { kind: 'pan' | 'vehicle' | 'maybe-select', ... }
@@ -14,6 +14,7 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
 
   function frameAll() {
     const [w, h] = renderer.size();
+    if (!w) { view = null; return; } // not laid out yet: framed on the first resize
     view = fitView(getSim().scenario.roadLength, w, h);
     redraw();
   }
@@ -49,6 +50,13 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
       return;
     }
     if (e.button !== 0) return;
+    // a speed profile point of the selected vehicle (setup only)
+    const pt = isLocked() ? -1 : renderer.hitPoint(getSim(), view, getSelected(), sx, sy);
+    if (pt >= 0) {
+      drag = { kind: 'point', id: getSelected(), index: pt, moved: false };
+      canvas.style.cursor = 'ew-resize';
+      return;
+    }
     const id = renderer.hit(getSim(), view, sx, sy);
     if (id !== null) {
       onSelect(id);
@@ -66,8 +74,9 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
   canvas.addEventListener('pointermove', (e) => {
     const [sx, sy] = local(e);
     if (!drag) {
+      if (!isLocked() && renderer.hitPoint(getSim(), view, getSelected(), sx, sy) >= 0) { canvas.style.cursor = 'ew-resize'; return; }
       const id = renderer.hit(getSim(), view, sx, sy);
-      if (id !== hoverId) {
+      if (id !== hoverId || canvas.style.cursor === 'ew-resize') {
         hoverId = id;
         canvas.style.cursor = id !== null && !isLocked() ? 'grab' : id !== null ? 'pointer' : 'default';
         redraw();
@@ -82,6 +91,11 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
       canvas.style.cursor = 'move';
       redraw();
     }
+    if (drag.kind === 'point') {
+      const [w, h] = renderer.size();
+      drag.moved = true;
+      onMovePoint(drag.id, drag.index, Math.round(toWorld(view, w, h, sx, sy)[0]));
+    }
     if (drag.kind === 'vehicle') {
       const [w, h] = renderer.size();
       const x = Math.round(toWorld(view, w, h, sx, sy)[0] - drag.offset); // 1 m steps, like the Start position field
@@ -93,7 +107,7 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
   const end = () => {
     if (!drag) return;
     if (drag.kind === 'maybe-select') onSelect(null);
-    if (drag.kind === 'vehicle' && drag.moved) onMoveEnd(drag.id);
+    if ((drag.kind === 'vehicle' || drag.kind === 'point') && drag.moved) onMoveEnd(drag.id);
     drag = null;
     canvas.style.cursor = 'default';
     redraw();

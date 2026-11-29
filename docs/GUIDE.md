@@ -9,6 +9,9 @@
 | A button, input or shortcut | `index.html` + `js/main.js` |
 | An editable parameter | `PARAMS` in `js/sim.js` (the Properties editor is generated from it) |
 | A new editor or area | `js/ui/<name>.js` + an area in `index.html` |
+| A command | `js/commands.js` (and its line in `HELP`) + a test in `test/command.test.mjs` |
+| An example scenario | `js/examples.js` (with `expect`, checked by `test/io.test.mjs`) |
+| A metric | `js/metrics.js` (+ Results view, sweep metric list) |
 | A colour or spacing | CSS variables in `css/style.css` (both themes), following `docs/STYLE_RULE.md` |
 | A test | `test/<name>.test.mjs` |
 | A product decision or milestone | `docs/PRD.md` |
@@ -22,7 +25,7 @@
 2. Write a test for the core behaviour in `test/`, run it, see it fail.
 3. Implement it in one block. Keep the rules of ARCHITECTURE.md.
 4. Run all tests: `for f in test/*.test.mjs; do node "$f"; done`.
-5. Serve the folder (`python3 -m http.server 8000`) and check it in a browser, light and dark theme, and at phone width. Screenshots from a headless engine (Playwright with WebKit or Chromium) help to check every state.
+5. Serve the folder (`python3 -m http.server 8000`) and check it in a desktop browser, in light and dark theme. Screenshots from a headless engine (Playwright with WebKit or Chromium) help to check every state.
 6. Update README (features), PRD (milestone status) and LESSONS if you learned something.
 
 ## 3. Citing sources

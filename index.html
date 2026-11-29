@@ -13,6 +13,13 @@
 <body>
   <header id="topbar">
     <span class="brand"><i data-lucide="radio-tower"></i> V2X Lab</span>
+    <span class="group top-actions">
+      <button id="btn-examples" title="Example scenarios"><i data-lucide="book-open"></i> Examples</button>
+      <button id="btn-open" class="icon-btn" title="Open scenario (.json)"><i data-lucide="folder-open"></i></button>
+      <button id="btn-save" class="icon-btn" title="Save scenario (.json)"><i data-lucide="save"></i></button>
+      <button id="btn-share" class="icon-btn" title="Copy a link to this scenario"><i data-lucide="share-2"></i></button>
+      <input id="file-open" type="file" accept=".json,application/json" hidden>
+    </span>
     <span class="spacer"></span>
     <button id="btn-theme" class="icon-btn" title="Theme (T)"><i data-lucide="sun-moon"></i></button>
   </header>
@@ -80,16 +87,23 @@
       <span class="tabs" role="tablist">
         <button class="tab active" data-view="timeline"><i data-lucide="clock"></i> Timeline</button>
         <button class="tab" data-view="log"><i data-lucide="scroll-text"></i> Log</button>
+        <button class="tab" data-view="results"><i data-lucide="table"></i> Results</button>
+        <button class="tab" data-view="console"><i data-lucide="terminal"></i> Console</button>
+        <button class="tab" data-view="sweep"><i data-lucide="flask-conical"></i> Sweep</button>
       </span>
       <span class="spacer"></span>
       <span class="group">
         <button id="btn-record" class="icon-btn rec" title="Log recording on/off"><i data-lucide="circle-dot"></i></button>
         <button id="btn-export" class="icon-btn" title="Export log as .txt"><i data-lucide="download"></i></button>
+        <button id="btn-csv" class="icon-btn" title="Export run data (t, x, v of every vehicle) as .csv"><i data-lucide="sheet"></i></button>
         <button id="btn-clear" class="icon-btn" title="Clear log"><i data-lucide="eraser"></i></button>
       </span>
     </header>
-    <canvas id="timeline"></canvas>
-    <pre id="log" class="scroll" hidden></pre>
+    <canvas id="timeline" class="view"></canvas>
+    <pre id="log" class="scroll view" hidden></pre>
+    <div id="results" class="scroll view" hidden></div>
+    <div id="console" class="view" hidden></div>
+    <div id="sweep" class="view" hidden></div>
   </section>
 
   <footer id="statusbar">

@@ -47,6 +47,14 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - Right click on empty space: add vehicle here (at the cursor), add vehicle, frame all, scenario properties.
 - Shortcuts `Shift+D` duplicate, `F` frame selected.
 
+### Milestone 0.8: mini lab (done)
+- Example scenarios; open / save `.json`; share links with the scenario in the URL hash.
+- Speed profiles per vehicle (speed at positions), editable in Properties, in the command window and by dragging points.
+- Results (collisions, min gap, min TTC) and CSV export of a run.
+- Command window with a small parser (no eval).
+- Parameter sweep with chart, table and CSV.
+- Floating panels that can be moved and resized; desktop only, phones get a notice.
+
 ### Milestone 1: CAM generation
 - Show each CAM transmission as a pulse.
 - CAM generation rules of ETSI EN 302 637-2 v1.4.1, clause 6.1.3: generation interval between T_GenCamMin = 100 ms and T_GenCamMax = 1 000 ms; a new CAM when heading changes more than 4°, position more than 4 m, or speed more than 0.5 m/s since the last CAM; the N_GenCam rule.
@@ -86,7 +94,13 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F7 | The viewport can be zoomed, panned and framed; areas can be resized. |
 | F8 | A speed chart shows the planned speeds in setup and the recorded speeds during a run, with collisions marked. |
 | F9 | Right-click menus offer the actions that fit the object under the cursor; the browser menu stays only where text can be copied or typed. |
-| N1 | Works in current desktop browsers; usable on a phone-sized screen. |
+| F10 | A scenario can be saved, opened and shared as a link; everything read from a file or link is validated. |
+| F11 | Each vehicle can follow a speed profile (speed at positions). |
+| F12 | Results of a run (collisions, min gap, min TTC) are shown and the run can be exported as CSV. |
+| F13 | A command window accepts MATLAB-like commands without evaluating code. |
+| F14 | A parameter sweep runs the scenario for a range of values and plots a metric. |
+| N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
+| N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |
 | N3 | Identical parameters give identical runs (deterministic). |
 | N4 | Light and dark theme, automatic or chosen by the user. |

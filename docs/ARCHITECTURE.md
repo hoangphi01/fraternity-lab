@@ -37,6 +37,13 @@ flowchart LR
 | Layout | `js/ui/layout.js` | splitters and remembered area sizes | — |
 | Context menu | `js/ui/contextmenu.js` | showing a menu of items, keyboard navigation, closing | know which actions exist (the caller passes them) |
 | Log | `js/log.js` | event entries, text export | decide anything about the simulation |
+| Numbers | `js/numbers.js` | clamp and round to `{min, max, step}` (shared by fields, files, links, commands) | — |
+| Scenario I/O | `js/scenario-io.js` | `.json` files and share links; validation against `PARAMS` | trust anything read from outside |
+| Examples | `js/examples.js` | example scenarios (each runs to the end in a test) | — |
+| Metrics | `js/metrics.js` | min gap, min TTC, collisions, CSV of a run | change the run |
+| Sweep | `js/sweep.js` | headless runs over a range of values; keeps only metrics | keep histories |
+| Command parser / commands | `js/command.js`, `js/commands.js` | tokenizer and parser (no `eval`); commands validated with `PARAMS` | evaluate code |
+| Widgets | `js/ui/dialog.js`, `floatpanel.js`, `contextmenu.js`, `numfield.js`, `plot.js`, `download.js` | reusable pieces; any new dialog, floating panel, menu, number input or chart uses them | be copied into another file |
 | Wiring | `js/main.js` | selection, run loop, keyboard, theme | contain simulation rules |
 
 ## 2. Rules
@@ -45,10 +52,12 @@ flowchart LR
 2. **Setup vs run.** The scenario is edited only before a run (`sim.started === false`). The core works on a copy, so a run never changes the setup.
 3. **Deterministic core.** The core depends only on the scenario and the number of steps. Wall-clock time enters only through the UI loop, which decides how many steps to run.
 4. **Events, not prints.** Anything worth seeing is a log event: `log.add(simTime, source, message)`. `source` is a short tag: `SIM`, `LINK`, `V<id>`, later `CAM`, `DENM`, `GN`.
-5. **Rebuild on structure, not on every frame.** Outliner and Properties rebuild their DOM only when the structure changes (tab, selection, lock state, object list); the canvases redraw every frame.
-6. **Units.** SI units inside the core (m, s, m/s, degrees for headings). Convert to standard encodings (for example 0.01 m/s for speed) only in a block that represents encoding, and cite the clause.
-7. **Sources.** A value taken from a standard carries a comment with document, version and clause. A model choice says "model parameter".
-8. **Small files.** If a block grows beyond one clear job, split it into two blocks.
+5. **Reuse before writing.** A new dialog, floating panel, menu, number input, chart axis or file download uses the widget that exists. Values are clamped with `numbers.js`. Lists in Properties are declared in `PARAMS` (`type: 'points'`).
+6. **Memory.** Histories are columns of numbers, not objects per step; headless runs keep only what they return; charts draw at most one point per pixel; derived data (planned traces) is cached by a key.
+7. **Rebuild on structure, not on every frame.** Outliner and Properties rebuild their DOM only when the structure changes (tab, selection, lock state, object list); the canvases redraw every frame.
+8. **Units.** SI units inside the core (m, s, m/s, degrees for headings). Convert to standard encodings (for example 0.01 m/s for speed) only in a block that represents encoding, and cite the clause.
+9. **Sources.** A value taken from a standard carries a comment with document, version and clause. A model choice says "model parameter".
+10. **Small files.** If a block grows beyond one clear job, split it into two blocks.
 
 ## 3. Adding a protocol block (contract for the next milestones)
 

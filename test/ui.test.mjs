@@ -50,7 +50,7 @@ assert.equal(normalize(12.26, { min: 0, max: 70, step: 0.5 }), 12.5);
 
 // parameter schema: every default is inside its range and on its step
 const sc = defaultScenario();
-for (const p of PARAMS) {
+for (const p of PARAMS.filter((q) => q.type !== 'points')) { // lists are checked in io.test
   const objs = p.target === 'scenario' ? [sc] : sc.vehicles;
   const max = typeof p.max === 'string' ? sc[p.max] : p.max;
   for (const o of objs) {

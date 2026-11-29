@@ -1,4 +1,5 @@
 // Simulation core: state and time stepping only, no drawing and no DOM.
+import { SILENT_LOG } from './log.js';
 // Kept separate so that recorded runs (ROS bag, pcap) can later be replayed through the same view.
 
 export const VEHICLE_DEFAULTS = {
@@ -22,10 +23,41 @@ export const PARAMS = [
     note: 'Model parameter: vehicles closer than D can communicate. No loss or delay yet.' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'x', label: 'Start position', unit: 'm', min: 0, max: 'roadLength', step: 1 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'speed', label: 'Initial speed', unit: 'm/s', min: 0, max: 70, step: 0.5 },
-  { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'targetSpeed', label: 'Target speed', unit: 'm/s', min: 0, max: 70, step: 0.5 },
-  { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'accel', label: 'Acceleration', unit: 'm/s²', min: 0.1, max: 10, step: 0.1,
+  { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'targetSpeed', label: 'Target speed', unit: 'm/s', min: 0, max: 70, step: 0.5, disabledBy: 'profile' },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'accel', label: 'Acceleration', unit: 'm/s²', min: 0.1, max: 10, step: 0.1, disabledBy: 'profile',
     note: MOTION_NOTE },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Speed profile', key: 'profile', type: 'points', maxItems: 10,
+    newItem: (v, sc) => {
+      const last = v.profile?.at(-1) ?? { s: v.x, v: v.speed };
+      return { s: Math.min(sc.roadLength, Math.round(last.s + 50)), v: last.v };
+    },
+    fields: [
+      { key: 's', label: 's', unit: 'm', min: 0, max: 'roadLength', step: 1 },
+      { key: 'v', label: 'v', unit: 'm/s', min: 0, max: 70, step: 0.5 },
+    ],
+    note: 'Like waypoints with speeds: the speed changes linearly with position from the start (initial speed) '
+      + 'through these points, and stays after the last one. When set, it replaces target speed and acceleration. '
+      + 'A point with 0 m/s stops the vehicle there.' },
 ];
+
+export const MAX_PROFILE_POINTS = 10;
+const LOOK_AHEAD = 0.5; // m: speed is read slightly ahead, so a vehicle starting at 0 m/s can move off
+const STOP_SPEED = 0.1; // m/s: below this, a vehicle at a zero-speed point is stopped there
+
+// Speed profile (like waypoints with speeds): the speed is interpolated linearly by position between
+// (start position, initial speed) and the profile points ahead of it; constant after the last point.
+export function speedAt(v, x0, x) {
+  let ps = x0;
+  let pv = v.speed0 ?? v.speed; // the initial speed: while running, v.speed is the current speed
+  if (x <= ps) return pv;
+  for (const p of v.profile) {
+    if (p.s <= x0) continue;
+    if (x <= p.s) return pv + ((p.v - pv) * (x - ps)) / (p.s - ps);
+    ps = p.s;
+    pv = p.v;
+  }
+  return pv;
+}
 
 export function defaultScenario() {
   return {
@@ -55,17 +87,28 @@ export class Simulation {
       ...VEHICLE_DEFAULTS,
       ...v,
       targetSpeed: v.targetSpeed ?? v.speed ?? VEHICLE_DEFAULTS.targetSpeed, // default: keep the initial speed
+      profile: v.profile ? [...v.profile].sort((a, b) => a.s - b.s) : undefined, // the setup keeps the user's order
       x0: v.x,
+      speed0: v.speed ?? VEHICLE_DEFAULTS.speed,
     }));
     this.links = this.computeLinks();
-    this.history = [this.sample()];
+    this.collisions = []; // { t, follower, lead, closing }
+    // History stored by column (plain number arrays, one per vehicle): compact, and easy to plot or export.
+    this.history = { t: [], x: {}, v: {} };
+    for (const v of this.vehicles) {
+      this.history.x[v.id] = [];
+      this.history.v[v.id] = [];
+    }
+    this.record();
   }
 
-  // Speeds of all vehicles at the current time (for the speed chart).
-  sample() {
-    const speeds = {};
-    for (const v of this.vehicles) speeds[v.id] = v.speed;
-    return { t: this.time, speeds };
+  record() {
+    const H = this.history;
+    H.t.push(this.time);
+    for (const v of this.vehicles) {
+      H.x[v.id].push(v.x);
+      H.v[v.id].push(v.speed);
+    }
   }
 
   // Follower reaches the rear of the vehicle ahead: both stop at once (model).
@@ -79,6 +122,7 @@ export class Simulation {
       f.x = rear; // no overlap
       if (f.crashed && lead.crashed) continue;
       const closing = f.speed - lead.speed;
+      this.collisions.push({ t: this.time, follower: f.id, lead: lead.id, closing });
       this.log.add(this.time, 'COLLISION', `V${f.id} hit the rear of V${lead.id}, closing speed ${closing.toFixed(1)} m/s`);
       for (const v of [f, lead]) {
         v.speed = 0;
@@ -116,10 +160,21 @@ export class Simulation {
     for (const v of this.vehicles) {
       if (v.done || v.crashed) continue;
       const before = v.speed;
-      const dv = v.targetSpeed - v.speed;
-      const maxDv = v.accel * dt;
-      v.speed = Math.abs(dv) <= maxDv ? v.targetSpeed : v.speed + Math.sign(dv) * maxDv;
-      v.x += ((before + v.speed) / 2) * dt; // exact for constant acceleration
+      if (v.profile?.length) {
+        v.speed = speedAt(v, v.x0, v.x + LOOK_AHEAD);
+        v.x += ((before + v.speed) / 2) * dt;
+        const zero = v.profile.find((p) => p.v === 0 && p.s > v.x0 && p.s >= v.x - 1);
+        if (v.speed < STOP_SPEED && zero && zero.s - v.x <= 1) {
+          v.x = zero.s;
+          v.speed = 0;
+          v.targetSpeed = 0;
+        }
+      } else {
+        const dv = v.targetSpeed - v.speed;
+        const maxDv = v.accel * dt;
+        v.speed = Math.abs(dv) <= maxDv ? v.targetSpeed : v.speed + Math.sign(dv) * maxDv;
+        v.x += ((before + v.speed) / 2) * dt; // exact for constant acceleration
+      }
       if (v.speed === 0 && v.targetSpeed === 0 && !v.idle) {
         v.idle = true;
         this.log.add(this.time, `V${v.id}`, 'stopped');
@@ -131,7 +186,7 @@ export class Simulation {
       }
     }
     this.checkCollisions();
-    this.history.push(this.sample());
+    this.record();
     const links = this.computeLinks();
     for (const l of links) if (!this.links.has(l)) this.log.add(this.time, 'LINK', `V${l.replace('-', ' <-> V')} in range`);
     for (const l of this.links) if (!links.has(l)) this.log.add(this.time, 'LINK', `V${l.replace('-', ' <-> V')} out of range`);
@@ -141,4 +196,11 @@ export class Simulation {
       this.log.add(this.time, 'SIM', 'finished');
     }
   }
+}
+
+// Speeds of one vehicle driving alone (no collisions), from the same core: the "planned" profile.
+export function plannedTrace(scenario, vehicle, tMax) {
+  const sim = new Simulation({ ...scenario, vehicles: [vehicle] }, SILENT_LOG);
+  while (!sim.finished && sim.time < tMax) sim.step();
+  return { t: sim.history.t, v: sim.history.v[vehicle.id] };
 }

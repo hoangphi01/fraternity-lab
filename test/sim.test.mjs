@@ -80,14 +80,49 @@ assert.ok(Math.abs(hit.simTime - 4.55) < 0.051, `collision at ${hit.simTime}`);
 assert.match(hit.message, /^V2 hit the rear of V1, closing speed 10\.0 m\/s$/);
 assert.ok(sim.finished, 'finished when all vehicles are crashed');
 
-// 9. history: one sample per step plus the start, for the speed chart
-assert.equal(sim.history.length, Math.round(sim.time / 0.05) + 1);
-assert.equal(sim.history[0].t, 0);
-assert.equal(sim.history[0].speeds[2], 20);
-assert.equal(sim.history.at(-1).speeds[2], 0);
+// 9. history, stored by column: one sample per step plus the start
+const H = sim.history;
+assert.equal(H.t.length, Math.round(sim.time / 0.05) + 1);
+assert.equal(H.t[0], 0);
+assert.equal(H.v[2][0], 20);
+assert.equal(H.v[2].at(-1), 0);
+assert.equal(H.x[2][0], 50);
+assert.equal(H.x[2].length, H.t.length);
+// collisions are recorded with the pair and the closing speed
+assert.deepEqual(sim.collisions.map((c) => [c.follower, c.lead]), [[2, 1]]);
+assert.ok(Math.abs(sim.collisions[0].closing - 10) < 1e-9);
 
 // 10. deterministic: same scenario, same result
 const run = () => { const s2 = new Simulation(defaultScenario(), new EventLog()); for (let i = 0; i < 300; i++) s2.step(); return JSON.stringify(s2.vehicles); };
 assert.equal(run(), run());
+
+// 11. speed profile: speed interpolated by position between (start, initial speed) and the points
+const { speedAt, plannedTrace } = await import(base + 'sim.js');
+const pv = { x: 0, speed: 10, profile: [{ s: 100, v: 30 }, { s: 200, v: 30 }, { s: 300, v: 0 }] };
+assert.equal(speedAt(pv, 0, 0), 10);
+assert.equal(speedAt(pv, 0, 50), 20, 'halfway between start (10) and the first point (30)');
+assert.equal(speedAt(pv, 0, 150), 30);
+assert.equal(speedAt(pv, 0, 250), 15);
+assert.equal(speedAt(pv, 0, 400), 0, 'after the last point: its speed');
+log = new EventLog();
+sim = new Simulation({ roadLength: 1000, timeStep: 0.05, range: 300,
+  vehicles: [{ id: 1, x: 0, speed: 10, targetSpeed: 10, accel: 2, profile: pv.profile }] }, log);
+for (let i = 0; i < 4000 && !sim.finished; i++) sim.step();
+assert.ok(sim.finished, 'stops at the zero-speed point and the run finishes');
+assert.equal(sim.vehicles[0].x, 300, 'stopped exactly at the zero-speed point');
+assert.ok(Math.abs(Math.max(...sim.history.v[1]) - 30) < 1e-9);
+assert.ok(log.entries.some((e) => e.source === 'V1' && e.message === 'stopped'));
+// regression: while running, the speed follows the profile at every position (the start of the
+// profile is the initial speed, not the current speed)
+{
+  const s2 = new Simulation({ roadLength: 500, timeStep: 0.05, range: 300,
+    vehicles: [{ id: 1, x: 60, speed: 15, targetSpeed: 15, accel: 2, profile: [{ s: 177, v: 25 }, { s: 300, v: 5 }] }] }, new EventLog());
+  while (s2.vehicles[0].x < 126.5) s2.step();
+  const expected = speedAt({ speed: 15, profile: [{ s: 177, v: 25 }, { s: 300, v: 5 }] }, 60, s2.vehicles[0].x);
+  assert.ok(Math.abs(s2.vehicles[0].speed - expected) < 0.1, `speed ${s2.vehicles[0].speed} at ${s2.vehicles[0].x}, expected about ${expected}`);
+}
+// planned trace: the same core, the vehicle alone
+const tr = plannedTrace({ roadLength: 1000, timeStep: 0.05, range: 300, vehicles: [] }, { id: 7, x: 0, speed: 10, targetSpeed: 10, accel: 2, profile: pv.profile }, 120);
+assert.deepEqual(tr.v, sim.history.v[1].slice(0, tr.v.length));
 
 console.log('all sim tests passed');

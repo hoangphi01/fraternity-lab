@@ -1,0 +1,62 @@
+// Tests of scenario files and share links, and of the example scenarios.
+import assert from 'node:assert/strict';
+const base = new URL('../js/', import.meta.url).href;
+const io = await import(base + 'scenario-io.js');
+const { EXAMPLES } = await import(base + 'examples.js');
+const { defaultScenario, Simulation } = await import(base + 'sim.js');
+const { EventLog } = await import(base + 'log.js');
+
+// round trip through a file and through a link
+const sc = defaultScenario();
+assert.deepEqual(io.parseScenario(io.serializeScenario(sc)), sc);
+assert.deepEqual(io.decodeHash(io.encodeHash(sc)), sc);
+assert.match(io.encodeHash(sc), /^#s=[A-Za-z0-9_-]+$/, 'link part is URL-safe');
+
+// a bare scenario object (without the file wrapper) is accepted
+assert.deepEqual(io.parseScenario(JSON.stringify(sc)), sc);
+
+// values are clamped and rounded to the parameter ranges; unknown keys are dropped
+const bad = io.parseScenario(JSON.stringify({
+  roadLength: 99999, timeStep: 0.0001, range: 300, evil: '<script>',
+  vehicles: [{ id: 1, x: 99999, speed: -5, targetSpeed: 12.26, accel: 50, color: 'red' }],
+}));
+assert.equal(bad.roadLength, 5000);
+assert.equal(bad.timeStep, 0.01);
+assert.equal(bad.vehicles[0].x, 5000, 'x is bounded by the road length');
+assert.equal(bad.vehicles[0].speed, 0);
+assert.equal(bad.vehicles[0].targetSpeed, 12.5);
+assert.equal(bad.vehicles[0].accel, 10);
+assert.ok(!('evil' in bad) && !('color' in bad.vehicles[0]));
+
+// missing optional values get defaults; duplicate or missing ids are renumbered
+const fixed = io.parseScenario(JSON.stringify({ vehicles: [{ x: 10 }, { id: 3, x: 20 }, { id: 3, x: 30 }] }));
+assert.deepEqual(fixed.vehicles.map((v) => v.id), [1, 3, 4]);
+assert.equal(fixed.vehicles[0].speed, 20);
+assert.equal(fixed.vehicles[0].targetSpeed, 20, 'target speed defaults to the initial speed');
+assert.equal(fixed.roadLength, 500);
+
+// speed profiles: sorted by position, clamped, at most 10 points, empty list dropped
+const prof = io.parseScenario(JSON.stringify({ vehicles: [{ x: 0, profile: [{ s: 300, v: 99 }, { s: 100, v: 12.26 }, { s: 'x', v: 1 }, 7] }, { x: 5, profile: [] }] }));
+assert.deepEqual(prof.vehicles[0].profile, [{ s: 100, v: 12.5 }, { s: 300, v: 70 }]);
+assert.ok(!('profile' in prof.vehicles[1]));
+const many = io.parseScenario(JSON.stringify({ vehicles: [{ x: 0, profile: Array.from({ length: 15 }, (_, i) => ({ s: i * 10, v: 5 })) }] }));
+assert.equal(many.vehicles[0].profile.length, 10);
+
+// rejected inputs
+assert.throws(() => io.parseScenario('not json'), /not valid JSON/);
+assert.throws(() => io.parseScenario('{"vehicles": []}'), /at least one vehicle/);
+assert.throws(() => io.parseScenario(JSON.stringify({ vehicles: Array.from({ length: 51 }, (_, i) => ({ x: i })) })), /at most 50/);
+assert.throws(() => io.decodeHash('#s=@@@'), /link/);
+assert.equal(io.decodeHash(''), null, 'no scenario in the link');
+
+// every example is a valid scenario and runs to the end
+for (const ex of EXAMPLES) {
+  assert.deepEqual(io.parseScenario(JSON.stringify(ex.scenario)), ex.scenario, `${ex.name} is normalised`);
+  const sim = new Simulation(ex.scenario, new EventLog());
+  for (let i = 0; i < 20000 && !sim.finished; i++) sim.step();
+  assert.ok(sim.finished, `${ex.name} finishes`);
+  if (ex.expect === 'collision') assert.ok(sim.vehicles.some((v) => v.crashed), `${ex.name} has a collision`);
+  if (ex.expect === 'no-collision') assert.ok(!sim.vehicles.some((v) => v.crashed), `${ex.name} has no collision`);
+}
+
+console.log('all io tests passed');

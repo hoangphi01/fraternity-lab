@@ -8,18 +8,21 @@ It runs entirely in the browser (static files, no server, no build step) and is 
 
 ## Features
 
-- Editor layout with resizable areas: tools, viewport, outliner, properties, timeline / log, status bar.
-- Viewport: top view of a straight road with a grid; zoom (wheel or pinch), pan (drag empty space), frame all (`Home`); overlays for grid, links, range and labels.
-- Up to 50 vehicles; drag a vehicle along the road to place it (setup mode).
-- Right-click menus on vehicles (viewport and outliner) and on empty space: add vehicle here, duplicate, brake to stop, frame selected, delete.
-- Properties generated from a parameter schema; number fields you can drag, type into or step.
-- Play / Pause, Step, Reset, playback speed; parameters locked while running.
-- Simple range model: vehicles within distance D are linked.
-- Motion model: each vehicle changes speed linearly toward a target speed; a vehicle that reaches the rear of the one ahead stops at once with it (collision, logged and marked in red).
-- Speed chart in the viewport: planned speeds (dashed) in setup, recorded speeds during a run, collisions marked, hover for values.
-- Timeline with playhead and event markers; event log with simulation time and wall-clock time (browser local time with UTC offset), exportable as `.txt`.
-- Light, dark or automatic theme.
+A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario Designer:
+
+- **Scenarios:** examples to load in one click; open and save `.json` files; **share a link** that contains the whole scenario (nothing is uploaded).
+- **Editor:** resizable areas (tools, viewport, outliner, properties, timeline, status bar); light, dark or automatic theme.
+- **Viewport:** top view of a straight road with a grid; zoom, pan, frame; drag vehicles and speed-profile points; right-click menus.
+- **Vehicles (up to 50):** initial speed, target speed and acceleration, or a **speed profile** (speed v at position s, like waypoints with speeds).
+- **Models (labelled as models):** range D for communication links; collision when a vehicle reaches the rear of the one ahead (both stop).
+- **Speed chart** (floating, movable, resizable): planned speeds in setup, recorded speeds during a run.
+- **Results:** collisions, minimum gap, minimum time to collision (TTC); export the run (t, x, v of every vehicle) as CSV.
+- **Command window:** `add(x, v)`, `set(id, key, value)`, `point(id, s, v)`, `run(10)`, `results`, `sweep(...)`, … (type `help`).
+- **Parameter sweep:** run the scenario once per value of one parameter and plot a metric against it; export as CSV.
+- **Log** with simulation time and local wall-clock time, exportable as `.txt`.
 - Keyboard: `Space` play/pause, `→` step, `R` reset, `A` add vehicle, `Shift+D` duplicate, `Delete` remove, `F` frame selected, `Home` frame all, `T` theme.
+
+Desktop browsers only (mouse or trackpad, wide screen); phones get a notice.
 
 ## Run locally
 
@@ -39,23 +42,25 @@ for f in test/*.test.mjs; do node "$f"; done
 ## Project layout
 
 ```
-index.html            areas: top bar, tools, viewport, outliner, properties, timeline/log, status bar
-css/style.css         theme tokens (light, dark, auto) and layout
-js/sim.js             simulation core and parameter schema (PARAMS), no DOM
-js/camera.js          world <-> screen transform, zoom, pan, grid (pure)
-js/render.js          draws the viewport
-js/log.js             event log and .txt export
-js/ui/viewport.js     zoom, pan, select, drag vehicles
-js/ui/outliner.js     tree of scene objects
-js/ui/properties.js   properties editor generated from PARAMS
-js/ui/numfield.js     drag / type / step number field
-js/ui/timeline.js     time ruler, playhead, event markers
-js/ui/speedchart.js   speed of every vehicle over time
-js/ui/contextmenu.js  right-click menus
-js/ui/layout.js       resizable areas
-js/main.js            wiring: selection, run loop, keyboard, theme
-test/                 tests of the core and the pure UI helpers (Node.js)
-docs/                 product, architecture and contribution docs
+index.html               areas: top bar, tools, viewport, outliner, properties, bottom tabs, status bar
+css/style.css            theme tokens (light, dark, auto) and layout
+js/sim.js                simulation core, parameter schema (PARAMS), speed profiles, planned traces (no DOM)
+js/numbers.js            clamp and round to a parameter range
+js/scenario-io.js        .json files and share links, with validation
+js/examples.js           example scenarios
+js/metrics.js            min gap, min TTC, collisions; CSV of a run
+js/sweep.js              parameter sweeps (headless runs)
+js/command.js            command-window parser (no eval)
+js/commands.js           command-window commands
+js/log.js                event log, local timestamps, .txt export
+js/camera.js             world <-> screen transform (pure)
+js/render.js             draws the viewport
+js/ui/*.js               editors and widgets: viewport, outliner, properties, number field, timeline,
+                         speed chart, results, console, sweep view, plot axes, context menu, dialog,
+                         floating panel, layout, download
+js/main.js               wiring: selection, run loop, keyboard, theme
+test/                    tests (Node.js)
+docs/                    product, architecture, guide, style rules, lessons
 ```
 
 ## Documentation

@@ -1,6 +1,6 @@
 // Wiring: selection, run loop, toolbar, keyboard, theme. No simulation rules here.
 import { Simulation, defaultScenario, VEHICLE_DEFAULTS, PARAMS } from './sim.js';
-import { EventLog, localTimestamp } from './log.js';
+import { EventLog, fileStamp } from './log.js';
 import { createRenderer } from './render.js';
 import { createViewport } from './ui/viewport.js';
 import { createProperties } from './ui/properties.js';
@@ -9,6 +9,16 @@ import { createTimeline } from './ui/timeline.js';
 import { initLayout } from './ui/layout.js';
 import { createSpeedChart } from './ui/speedchart.js';
 import { openMenu } from './ui/contextmenu.js';
+import { openDialog } from './ui/dialog.js';
+import { initFloatPanel } from './ui/floatpanel.js';
+import { downloadText } from './ui/download.js';
+import { parseScenario, serializeScenario, encodeHash, decodeHash } from './scenario-io.js';
+import { EXAMPLES } from './examples.js';
+import { toCSV } from './metrics.js';
+import { createResults } from './ui/results.js';
+import { createConsole } from './ui/console.js';
+import { createSweepView } from './ui/sweepview.js';
+import { createCommands } from './commands.js';
 
 const VERSION = '0.2.0';
 const MAX_VEHICLES = 50;
@@ -42,8 +52,15 @@ const viewport = createViewport($('viewport'), {
     sim.load(scenario);
     refresh();
   },
+  onMovePoint(id, index, s) {
+    const v = scenario.vehicles.find((o) => o.id === id);
+    v.profile[index].s = Math.min(scenario.roadLength, Math.max(0, s));
+    sim.load(scenario);
+    refresh();
+  },
   onMoveEnd(id) {
-    log.add(0, `V${id}`, `moved to ${scenario.vehicles.find((o) => o.id === id).x} m`);
+    const v = scenario.vehicles.find((o) => o.id === id);
+    log.add(0, `V${id}`, v.profile?.length ? `start ${v.x} m, speed points at ${v.profile.map((p) => `${p.s} m`).join(', ')}` : `moved to ${v.x} m`);
     properties.invalidate();
   },
   onContextMenu: (c) => showContextMenu(c),
@@ -57,7 +74,8 @@ const properties = createProperties($('properties'), {
   isLocked: locked,
   onChange(p, value) {
     const obj = p.target === 'scenario' ? scenario : selectedVehicle();
-    obj[p.key] = value;
+    if (Array.isArray(value) && value.length === 0) delete obj[p.key];
+    else obj[p.key] = value;
     if (p.key === 'roadLength') for (const v of scenario.vehicles) v.x = Math.min(v.x, value);
     applySetup();
   },
@@ -71,6 +89,7 @@ const outliner = createOutliner($('outliner'), {
 });
 
 const timeline = createTimeline($('timeline'), { getSim: () => sim });
+const results = createResults($('results'), { getSim: () => sim, isPlaying: () => playing });
 const speedChart = createSpeedChart($('speed-chart'), { getSim: () => sim, getSelected: () => selectedId });
 new ResizeObserver(() => { speedChart.resize(); speedChart.draw(); }).observe($('speed-chart'));
 new ResizeObserver(() => { timeline.resize(); timeline.draw(); }).observe($('timeline'));
@@ -110,6 +129,8 @@ function refresh() {
   $('speed-box').hidden = !overlays.chart;
   $('speed-mode').textContent = sim.started ? 'recorded' : 'planned';
   if (overlays.chart) speedChart.draw();
+  if (!$('results').hidden) results.render();
+  if (!$('sweep').hidden) sweepView.sync();
 }
 
 function setIcon(button, name) {
@@ -201,8 +222,20 @@ function showContextMenu({ clientX, clientY, id, x }) {
         action: () => $('btn-remove').click() },
     ];
   } else {
+    const sel = selectedVehicle();
+    const at = x === null ? null : Math.round(Math.min(scenario.roadLength, Math.max(0, x)));
+    const pointItems = sel && at !== null && at > sel.x ? [{
+      label: `Add speed point for V${sel.id} here (${at} m)`, icon: 'gauge',
+      disabled: locked() || (sel.profile?.length ?? 0) >= 10,
+      action: () => {
+        sel.profile = [...(sel.profile || []), { s: at, v: sel.profile?.at(-1)?.v ?? sel.speed }];
+        log.add(0, `V${sel.id}`, `speed point added at ${at} m`);
+        applySetup();
+      },
+    }] : [];
     items = [
       { title: 'Scenario' },
+      ...pointItems,
       ...(x !== null ? [{ label: `Add vehicle here (${Math.round(Math.min(scenario.roadLength, Math.max(0, x)))} m)`, icon: 'map-pin-plus', disabled: !canAdd(), action: () => addVehicle(x) }] : []),
       { label: 'Add vehicle', icon: 'plus', shortcut: 'A', disabled: !canAdd(), action: () => addVehicle() },
       { separator: true },
@@ -234,11 +267,15 @@ for (const b of document.querySelectorAll('[data-overlay]')) {
 
 // ---------- bottom area: timeline / log ----------
 
+// each tab shows the view whose id is its data-view
 for (const t of document.querySelectorAll('.tab')) {
   t.onclick = () => {
-    for (const o of document.querySelectorAll('.tab')) o.classList.toggle('active', o === t);
-    $('timeline').hidden = t.dataset.view !== 'timeline';
-    $('log').hidden = t.dataset.view !== 'log';
+    for (const o of document.querySelectorAll('.tab')) {
+      o.classList.toggle('active', o === t);
+      $(o.dataset.view).hidden = o !== t;
+    }
+    refresh();
+    if (t.dataset.view === 'console') con.focus();
   };
 }
 
@@ -249,17 +286,10 @@ $('btn-record').onclick = () => {
   setIcon($('btn-record'), log.recording ? 'circle-dot' : 'circle');
 };
 
-$('btn-export').onclick = () => {
-  const blob = new Blob([log.toText()], { type: 'text/plain' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  // local time in the file name too, e.g. v2x-lab-log-2026-11-29_13-29-25.txt
-  a.download = `v2x-lab-log-${localTimestamp(new Date()).slice(0, 19).replace(' ', '_').replace(/:/g, '-')}.txt`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-};
+$('btn-export').onclick = () => downloadText(`v2x-lab-log-${fileStamp()}.txt`, log.toText());
 
 $('btn-clear').onclick = () => log.clear();
+$('btn-csv').onclick = () => downloadText(`v2x-lab-run-${fileStamp()}.csv`, toCSV(sim), 'text/csv');
 
 log.onChange((entry) => {
   const pre = $('log');
@@ -299,6 +329,94 @@ $('btn-theme').onclick = () => {
 
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refresh);
 
+// ---------- scenarios: examples, open, save, share ----------
+
+// Replace the setup with another scenario (already validated) and frame it.
+function loadScenario(next, source) {
+  if (playing) pause();
+  Object.assign(scenario, structuredClone(next));
+  selectedId = null;
+  properties.setTab('scenario');
+  log.add(0, 'SIM', `scenario loaded: ${source}`);
+  applySetup();
+  properties.invalidate();
+  viewport.frameAll();
+}
+
+function showError(title, e) {
+  openDialog({ icon: 'triangle-alert', title, text: e.message });
+}
+
+$('btn-examples').onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  openMenu(r.left, r.bottom + 4, [
+    { title: 'Example scenarios' },
+    ...EXAMPLES.map((ex) => ({ label: ex.name, icon: 'book-open', action: () => {
+      loadScenario(ex.scenario, `example "${ex.name}"`);
+      log.add(0, 'SIM', ex.description);
+    } })),
+  ]);
+};
+
+$('btn-open').onclick = () => $('file-open').click();
+$('file-open').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    loadScenario(parseScenario(await file.text()), `file ${file.name}`);
+  } catch (err) {
+    showError('Cannot open the scenario', err);
+  }
+};
+
+$('btn-save').onclick = () => downloadText(`v2x-lab-scenario-${fileStamp()}.json`, serializeScenario(scenario), 'application/json');
+
+$('btn-share').onclick = async () => {
+  const url = location.href.split('#')[0] + encodeHash(scenario);
+  let copied = false;
+  try { await navigator.clipboard.writeText(url); copied = true; } catch (e) { /* clipboard blocked */ }
+  openDialog({
+    icon: 'link',
+    title: copied ? 'Link copied' : 'Copy this link',
+    text: (copied ? 'Anyone who opens this link sees the same scenario. The scenario is stored in the link itself; nothing is uploaded.\n\n' : '') + url,
+  });
+};
+
+// ---------- command window and sweep ----------
+
+const sweepView = createSweepView($('sweep'), {
+  getScenario: () => scenario,
+  onExportCSV: (text) => downloadText(`v2x-lab-sweep-${fileStamp()}.csv`, text, 'text/csv'),
+});
+
+// what the commands may do with the app
+const app = {
+  get scenario() { return scenario; },
+  get sim() { return sim; },
+  maxVehicles: MAX_VEHICLES,
+  changed(id) {
+    if (id === null) selectedId = null;
+    else if (id !== undefined) { selectedId = id; properties.setTab('vehicle'); }
+    applySetup();
+    properties.invalidate();
+  },
+  refresh: () => refresh(),
+  reset: () => $('btn-reset').click(),
+  load: (sc, source) => loadScenario(sc, source),
+  csv: () => $('btn-csv').click(),
+  clearConsole: () => con.clear(),
+  showSweep: (param, rows) => sweepView.show(param, rows),
+};
+const execCommand = createCommands(app);
+const con = createConsole($('console'), {
+  exec(cmd) {
+    if (playing) pause(); // a command never runs next to the animation
+    log.add(sim.time, 'CMD', `${cmd.name}(${[...cmd.args.map((a) => JSON.stringify(a)), ...Object.entries(cmd.kw).map(([k, v]) => `${k}=${JSON.stringify(v)}`)].join(', ')})`);
+    return execCommand(cmd);
+  },
+});
+
 // the app has its own context menus; keep the browser menu only where text can be copied or typed
 document.addEventListener('contextmenu', (e) => {
   if (!e.target.closest('#log, input')) e.preventDefault();
@@ -318,6 +436,27 @@ document.addEventListener('keydown', (e) => {
   else if ((e.key === 'd' || e.key === 'D') && e.shiftKey) { if (selectedId !== null && canAdd()) duplicateVehicle(selectedId); }
   else if (e.key === 'f' || e.key === 'F') frameSelected();
 });
+
+// ---------- start ----------
+
+initFloatPanel($('speed-box'));
+
+try {
+  const fromLink = decodeHash(location.hash);
+  if (fromLink) loadScenario(fromLink, 'link');
+} catch (e) {
+  showError('Cannot load the scenario from the link', e);
+}
+
+// desktop tool: tell phone and tablet users once
+if (window.matchMedia('(max-width: 900px), (hover: none) and (pointer: coarse)').matches) {
+  openDialog({
+    icon: 'monitor',
+    title: 'Desktop only',
+    text: 'V2X Lab works on a computer with a mouse or trackpad and a wide screen. Please open it on a desktop or laptop.',
+    buttons: [{ label: 'Continue anyway', primary: true }],
+  });
+}
 
 lucide.createIcons();
 showTheme();

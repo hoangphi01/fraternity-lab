@@ -174,6 +174,24 @@ export function createRenderer(canvas) {
       }
     }
 
+    // speed profile points of the selected vehicle: diamonds above the road with their speed
+    if (sel?.profile?.length) {
+      const [, cy] = S(view, 0, 0);
+      const y = cy - laneHalf(view) - 22;
+      ctx.textAlign = 'center';
+      ctx.font = '10px system-ui, sans-serif';
+      for (const p of sel.profile) {
+        const [px] = S(view, p.s, 0);
+        ctx.strokeStyle = c.select;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(px, y + 6); ctx.lineTo(px, cy + laneHalf(view)); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = c.select;
+        ctx.beginPath(); ctx.moveTo(px, y - 6); ctx.lineTo(px + 6, y); ctx.lineTo(px, y + 6); ctx.lineTo(px - 6, y); ctx.closePath(); ctx.fill();
+        ctx.fillText(`${p.v} m/s`, px, y - 10);
+      }
+    }
+
     // overlay text, top-left
     ctx.textAlign = 'left';
     ctx.fillStyle = c.muted;
@@ -191,5 +209,14 @@ export function createRenderer(canvas) {
     return null;
   }
 
-  return { resize, draw, hit, size: () => [w, h] };
+  // Index of the profile point of the selected vehicle under (sx, sy), or -1.
+  function hitPoint(sim, view, selectedId, sx, sy) {
+    const sel = sim.vehicles.find((v) => v.id === selectedId);
+    if (!sel?.profile?.length) return -1;
+    const [, cy] = S(view, 0, 0);
+    const y = cy - laneHalf(view) - 22;
+    return sel.profile.findIndex((p) => Math.abs(S(view, p.s, 0)[0] - sx) <= 7 && Math.abs(sy - y) <= 9);
+  }
+
+  return { resize, draw, hit, hitPoint, size: () => [w, h] };
 }
