@@ -202,6 +202,9 @@ svg.lucide { width: 16px; height: 16px; flex: none; }
 #sweep { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .sweep-form { display: flex; align-items: center; gap: 6px; padding: 6px 10px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
 .sw-range { display: flex; gap: 4px; }
+.sw-2d { display: flex; align-items: center; gap: 6px; }
+.sw-2d[hidden] { display: none; }
+.sw-seeds .numfield { width: 100px; }
 .sw-range .numfield { width: 120px; }
 .sweep-body { flex: 1; display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
 .sw-chart { width: 100%; height: 100%; display: block; }

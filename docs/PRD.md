@@ -77,6 +77,9 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - Not modelled: encoding, security (SSP check), DENM update by the application, termination (the end of an EEBL event is
   defined in ETSI TS 101 539-1, which is not available here); the trigger threshold is a model parameter.
 
+### Milestone 3: 2D sweeps (done, v0.7)
+- Grid of two parameters; each cell runs sensor-only and EEBL (paired difference "collisions avoided by EEBL"); N seeds with a 95 % interval when the channel is random; Web Worker with progress and stop; heatmap with legend and hover values; CSV.
+
 ### Later
 - GeoNetworking forwarding of GeoBroadcast packets (SIMPLE and contention-based forwarding), after adding ETSI EN 302 636-4-1 as a source.
 - Pipeline inside one ITS station: ROS 2 topic → sender → ASN.1 structure → encoded bytes → GeoNetworking router → radio, and back.
@@ -115,6 +118,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F17 | Drivers react to emergency braking: sensor only (brake lights ahead) or sensor + EEBL (equipped vehicles within D); the same scenario can be compared in both modes. |
 | F18 | EEBL warnings pass through a channel with latency, jitter and loss (seeded); with all three at 0 the results equal the run without a channel. |
 | F19 | EEBL warnings are DENMs following TS 103 831 v2.3.1 (repetition, validity, receiving table); brake lights are seen within a sensor range. |
+| F20 | A 2D sweep shows where EEBL helps: collisions avoided per cell, with intervals over seeds, without blocking the page. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

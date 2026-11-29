@@ -41,6 +41,7 @@ flowchart LR
 | Scenario I/O | `js/scenario-io.js` | `.json` files and share links; validation against `PARAMS` | trust anything read from outside |
 | Examples | `js/examples.js` | example scenarios (each runs to the end in a test) | — |
 | Metrics | `js/metrics.js` | min gap, min TTC, collisions, CSV of a run | change the run |
+| 2D sweep | `js/sweep2d.js`, `js/sweep-worker.js` | grid runs in a Web Worker, mean and interval per cell | touch the DOM |
 | Compare | `js/compare.js` | sensor-only vs EEBL runs of one scenario, verdict | change the input scenario |
 | Sweep | `js/sweep.js` | headless runs over a range of values; keeps only metrics | keep histories |
 | Command parser / commands | `js/command.js`, `js/commands.js` | tokenizer and parser (no `eval`); commands validated with `PARAMS` | evaluate code |

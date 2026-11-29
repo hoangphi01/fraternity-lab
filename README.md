@@ -22,7 +22,7 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Speed chart** (floating, movable, resizable): planned speeds in setup, recorded speeds during a run.
 - **Results:** collisions, minimum gap, minimum time to collision (TTC); export the run (t, x, v of every vehicle) as CSV.
 - **Command window:** `add(x, v)`, `set(id, key, value)`, `point(id, s, v)`, `run(10)`, `results`, `sweep(...)`, … (type `help`).
-- **Parameter sweep:** run the scenario once per value of one parameter and plot a metric against it; export as CSV.
+- **Parameter sweep:** 1D (one parameter, line chart) or 2D (two parameters, heatmap). A 2D cell runs the scenario with sensor-only drivers and with EEBL, over several seeds when the channel is random (mean ± 95 % interval); it runs in a Web Worker and can be stopped; export as CSV.
 - **Log** with simulation time and local wall-clock time, exportable as `.txt`.
 - **Self-check:** on every load the model is checked against hand-calculated answers (stopping distance, collision times at several time steps, no pass-through, safe following, speed profile, determinism); the badge in the status bar shows the result and each formula.
 - **Stamps:** every result and export shows the tool version, a scenario id and the time step; links remember the version that made them and warn when it differs.
@@ -55,7 +55,14 @@ js/numbers.js            clamp and round to a parameter range
 js/scenario-io.js        .json files and share links, with validation
 js/examples.js           example scenarios
 js/metrics.js            min gap, min TTC, collisions; CSV of a run
-js/sweep.js              parameter sweeps (headless runs)
+js/sweep.js              1D parameter sweeps (headless runs)
+js/sweep2d.js            2D sweeps: both modes per cell, seeds, intervals
+js/sweep-worker.js       Web Worker for 2D sweeps
+js/compare.js            sensor-only vs EEBL
+js/denm.js               DENM model (TS 103 831 v2.3.1)
+js/random.js             seeded random numbers
+js/selfcheck.js          self-check cases
+js/stamp.js, version.js  stamps and tool version
 js/command.js            command-window parser (no eval)
 js/commands.js           command-window commands
 js/log.js                event log, local timestamps, .txt export

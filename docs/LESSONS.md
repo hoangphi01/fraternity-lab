@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a filter that let new kinds of parameters through
+- **What:** after toggles and choices were added to `PARAMS`, the sweep still listed every parameter that was "not a list", so it offered "V2X equipped" and "Reaction" as numbers to sweep.
+- **Rule:** select by what a feature needs (`!p.type`: numbers), not by excluding the kinds known at the time.
+
 ## 2026-11-29: a model choice that cancelled the warning it was meant to repeat
 - **What:** the first DENM model sent a cancellation when the braking vehicle had stopped. A vehicle that came into range later was never warned, because the repetitions stopped with the cancellation.
 - **Why:** "stopped" looked like "event over", but a vehicle standing after emergency braking is still a hazard; repetition exists so that vehicles entering the area later are informed (TS 103 831 v2.3.1, 6.1.2.3). The real end condition of EEBL is in TS 101 539-1, which we do not have.

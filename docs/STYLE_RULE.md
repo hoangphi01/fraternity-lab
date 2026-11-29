@@ -114,6 +114,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - A braking vehicle shows a `--danger` brake light at its rear; a vehicle that received an EEBL warning shows an orange warning triangle above it (not for brake lights).
 - The selected vehicle has a 2 px `--select` outline; a hovered vehicle a 1 px `--muted` outline; a crashed vehicle is filled with `--danger`.
 - Labels never overlap: a label that would overlap its neighbour moves one row down (viewport) or is spread vertically (chart).
+- Heatmaps (2D sweep): one hue (`--accent`), light = low, dark = high, with a legend; negative values (EEBL worse) in `--danger`; the value is written in the cell when it fits; hover shows the value and its interval.
 - Speed chart: one axis (m/s), other vehicles `--muted` 1.25 px, the selected vehicle `--select` 2 px, dashed while planned, collisions as `--danger` dots; direct labels at line ends (all lines up to 4 vehicles, otherwise only the selected one).
 - Overlay text top-left in `--muted`: view, grid step, selected vehicle position.
 
