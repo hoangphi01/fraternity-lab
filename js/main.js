@@ -41,7 +41,7 @@ let selectedId = null;
 let playing = false;
 let lastFrame = 0;
 let carry = 0; // simulated seconds not yet stepped
-const overlays = { grid: true, links: true, range: true, labels: true, chart: true };
+const overlays = { grid: true, links: true, range: true, labels: true, messages: true, chart: true };
 
 const locked = () => sim.started;
 const selectedVehicle = () => scenario.vehicles.find((v) => v.id === selectedId) || null;

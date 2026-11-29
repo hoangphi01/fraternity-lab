@@ -77,6 +77,80 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
+  // DENM traffic around the current time: a wave when a vehicle transmits, a dot travelling to each receiver,
+  // a ring when it arrives, a cross when it is lost. Positions at time t come from the recorded history.
+  const WAVE = 0.4;    // s
+  const MIN_FLY = 0.3; // s, so that a message with no latency is still visible
+  const RING = 0.4;    // s
+  const LOST = 0.6;    // s
+  function drawMessages(sim, view, c) {
+    const now = sim.time;
+    const H = sim.history;
+    const dt = sim.scenario.timeStep;
+    const xAt = (id, t) => {
+      const a = H.x[id];
+      return a ? a[Math.min(a.length - 1, Math.max(0, Math.round(t / dt)))] : null;
+    };
+    const [, cy] = S(view, 0, 0);
+    const top = cy - laneHalf(view) - 4;
+    for (const m of sim.messages) {
+      if (m.t > now + 1e-9) continue;
+      const age = now - m.t;
+      if (m.kind === 'tx') {
+        if (age >= WAVE) continue;
+        const xs = xAt(m.from, m.t);
+        if (xs === null) continue;
+        const [sx] = S(view, xs, 0);
+        ctx.globalAlpha = 1 - age / WAVE;
+        ctx.strokeStyle = c.link;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sx, cy, Math.max(4, (age / WAVE) * sim.scenario.range * view.ppm), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      const fly = Math.max(m.arrives - m.t, MIN_FLY);
+      const xs = xAt(m.from, m.t);
+      const xr = xAt(m.to, Math.min(now, m.arrives));
+      if (xs === null || xr === null) continue;
+      const [ax] = S(view, xs, 0);
+      const [bx] = S(view, xr, 0);
+      const peak = top - Math.min(80, Math.abs(bx - ax) / 4 + 12);
+      const point = (p) => [(1 - p) * (1 - p) * ax + 2 * (1 - p) * p * ((ax + bx) / 2) + p * p * bx, (1 - p) * (1 - p) * top + 2 * (1 - p) * p * peak + p * p * top];
+      if (m.lost) {
+        if (age >= LOST) continue;
+        const [px, py] = point(0.5);
+        ctx.globalAlpha = 1 - age / LOST;
+        ctx.strokeStyle = c.danger;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px - 5, py - 5); ctx.lineTo(px + 5, py + 5); ctx.moveTo(px + 5, py - 5); ctx.lineTo(px - 5, py + 5); ctx.stroke();
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      if (age < fly) {
+        const p = age / fly;
+        ctx.strokeStyle = c.accent;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(ax, top); ctx.quadraticCurveTo((ax + bx) / 2, peak, bx, top); ctx.stroke();
+        ctx.setLineDash([]);
+        const [px, py] = point(p);
+        ctx.fillStyle = c.accent;
+        ctx.strokeStyle = c.bg;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (now - (m.t + fly) < RING) {
+        const k = (now - (m.t + fly)) / RING;
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = c.link;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(bx, cy, 8 + 10 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
   // Handle at the end of the road (drag to change the road length in setup).
   function roadEnd(view, sim) {
     const [x, cy] = S(view, sim.scenario.roadLength, 0);
@@ -97,7 +171,7 @@ export function createRenderer(canvas) {
       bg: css('--viewport'), gridMinor: css('--grid-minor'), gridMajor: css('--grid-major'),
       road: css('--road'), roadLine: css('--road-line'), vehicle: css('--vehicle'), nose: css('--vehicle-nose'),
       select: css('--select'), link: css('--link'), range: css('--range'), rangeEdge: css('--range-edge'),
-      text: css('--text'), muted: css('--muted'), danger: css('--danger'),
+      text: css('--text'), muted: css('--muted'), danger: css('--danger'), accent: css('--accent'),
     };
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, w, h);
@@ -123,7 +197,8 @@ export function createRenderer(canvas) {
     if (overlays.links) {
       const byId = new Map(sim.vehicles.map((v) => [v.id, v]));
       ctx.strokeStyle = c.link;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.4; // background information: who is in range; messages are drawn stronger
       for (const l of sim.links) {
         const [a, b] = l.split('-').map((n) => byId.get(Number(n)));
         const ra = vehicleRect(view, a);
@@ -136,6 +211,7 @@ export function createRenderer(canvas) {
         ctx.quadraticCurveTo((xa + xb) / 2, y - Math.min(90, Math.abs(xb - xa) / 3 + 8), xb, y);
         ctx.stroke();
       }
+      ctx.globalAlpha = 1;
     }
 
     ctx.font = '11px system-ui, sans-serif';
@@ -193,6 +269,8 @@ export function createRenderer(canvas) {
         ctx.fillText(it.text, it.cx, it.y + row * 13);
       }
     }
+
+    if (overlays.messages && sim.messages?.length) drawMessages(sim, view, c);
 
     // road end handle
     {

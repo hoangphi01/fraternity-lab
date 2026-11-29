@@ -205,6 +205,9 @@ export class Simulation {
     this.links = this.computeLinks();
     this.rng = mulberry32(this.scenario.seed);
     this.queue = []; // pending DENM events: { t, type: 'tx' | 'rx', ... }
+    // DENM traffic for drawing: { kind: 'tx', t, from, actionId } and
+    // { kind: 'rx', t, arrives, from, to, actionId, lost } (numbers and ids only; rebuilt by a replay)
+    this.messages = [];
     for (const v of this.vehicles) v.denmTable = new Map(); // receiving ITS-S message table (TS 103 831, 8.4.1.6)
     this.collisions = []; // { t, follower, lead, closing }
     this.minGap = null;   // { value, t, follower, lead }: smallest gap, also inside steps
@@ -401,15 +404,19 @@ export class Simulation {
     const sc = this.scenario;
     const pos = (u) => posAt(motion.get(u), at - t0);
     const xv = pos(v);
+    this.messages.push({ kind: 'tx', t: at, from: v.id, actionId: denm.actionId });
     for (const u of onRoad) {
       if (u === v || !u.equipped || u.crashed) continue;
       const xu = pos(u);
       if (xu >= xv || xv - xu > sc.range) continue;
       if (sc.loss > 0 && this.rng() < sc.loss) {
         this.log.add(at, 'DENM', `${denm.actionId} to V${u.id}: lost`);
+        this.messages.push({ kind: 'rx', t: at, arrives: at, from: v.id, to: u.id, actionId: denm.actionId, lost: true });
         continue;
       }
-      this.queue.push({ t: at + sc.latency + (sc.jitter > 0 ? sc.jitter * this.rng() : 0), type: 'rx', u, denm });
+      const arrives = at + sc.latency + (sc.jitter > 0 ? sc.jitter * this.rng() : 0);
+      this.messages.push({ kind: 'rx', t: at, arrives, from: v.id, to: u.id, actionId: denm.actionId, lost: false });
+      this.queue.push({ t: arrives, type: 'rx', u, denm });
     }
   }
 

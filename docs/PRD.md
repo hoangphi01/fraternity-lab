@@ -127,6 +127,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F22 | The timeline can be clicked or dragged to seek, forward and backward (the run is replayed; the result equals a fresh run to that time); ← steps back. |
 | F23 | A new version is detected without a hard refresh: a bar offers it; updating refetches every file past the cache and keeps the scenario; a hidden tab in setup updates by itself. |
 | F24 | Per vehicle: warning time, braking time and its cause; in the comparison, how much earlier each driver brakes with EEBL. |
+| F25 | DENM transmissions, messages in flight, arrivals and losses are drawn in the viewport at their times. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

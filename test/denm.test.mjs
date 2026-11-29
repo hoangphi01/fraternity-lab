@@ -75,4 +75,21 @@ const late = (interval, duration, validity = 600) => ({
   assert.equal(v3.denmTable.get('1/1').state, 'ACTIVE');
 }
 
+// message log for the viewport: one transmission of V1 reaches the 4 vehicles behind; with total loss all
+// deliveries are marked lost; with repetitions, transmissions = 1 + repetitions
+{
+  const r = runSc(ex());
+  const tx = r.messages.filter((m) => m.kind === 'tx' && m.from === 1);
+  const rx = r.messages.filter((m) => m.kind === 'rx' && m.from === 1);
+  assert.equal(tx.length, 1);
+  assert.deepEqual(rx.map((m) => m.to).sort(), [2, 3, 4, 5]);
+  assert.ok(rx.every((m) => m.t === 1 && m.arrives === 1 && !m.lost));
+  const lossy = ex(); lossy.loss = 1;
+  const l = runSc(lossy).messages.filter((m) => m.kind === 'rx' && m.from === 1);
+  assert.equal(l.length, 4);
+  assert.ok(l.every((m) => m.lost));
+  const rep = ex(); rep.repetitionInterval = 0.5; rep.repetitionDuration = 2;
+  assert.equal(runSc(rep).messages.filter((m) => m.kind === 'tx' && m.from === 1).length, 1 + 4);
+}
+
 console.log('all DENM tests passed');

@@ -93,7 +93,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 | scenario / channel | `settings-2`, `radio` |
 | road / group of objects | `route`, `folder` |
 | viewport / properties | `box`, `sliders-horizontal` |
-| overlays: grid / links / range / labels | `grid-3x3`, `spline`, `radar`, `tag` |
+| overlays: grid / links / range / labels / messages | `grid-3x3`, `spline`, `radar`, `tag`, `mail` |
 | timeline / log | `clock`, `scroll-text` |
 | speed chart | `chart-line` |
 | examples / open / save / share | `book-open`, `folder-open`, `save`, `share-2` |
@@ -113,6 +113,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - Positions along the road are always to scale. When zoomed out, the lane (min 28 px) and vehicles (min 16 × 10 px) are drawn wider than to scale; the overlay text then says "widths not to scale".
 - Grid: minor lines at least 12 px apart (1, 2, 5, 10, … m), major lines every 5 minor; distance labels on major lines at the bottom edge.
 - The end of the road has a `--muted` handle (4 px bar); in setup it can be dragged to change the road length (never shorter than the farthest vehicle or profile point).
+- DENM traffic (overlay Messages): a `--link` wave from the sender up to range D (0.4 s), a dashed `--accent` path with a dot travelling to each receiver (at least 0.3 s), a ring at arrival (0.4 s), a `--danger` cross for a lost message (0.6 s). Messages are the strongest layer; links are drawn thin at 40 % opacity behind them.
 - Links are arcs above the vehicles; the range of the selected vehicle is a translucent band with a dashed edge.
 - A braking vehicle shows a `--danger` brake light at its rear; a vehicle that received an EEBL warning shows an orange warning triangle above it (not for brake lights).
 - The selected vehicle has a 2 px `--select` outline; a hovered vehicle a 1 px `--muted` outline; a crashed vehicle is filled with `--danger`.
