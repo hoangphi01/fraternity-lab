@@ -63,7 +63,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 **No broken layout (checked by `tools/style-audit.mjs`):**
 - A single-line control never wraps: `white-space: nowrap`; the part that may shrink has `min-width: 0` and `text-overflow: ellipsis`; values and units are never cut.
 - Grid and flex children that hold fields use `minmax(0, 1fr)` / `min-width: 0`, so they can shrink instead of pushing out of their area.
-- Hover-only parts (arrows of number fields) float over the control and take no space.
+- Hover-only parts (arrows of number fields) float over the control and take no space; they sit over padding at least as wide as themselves, never over text.
 - Every splitter has a minimum size for its area (`data-min`), below which the content would break.
 - The status text never shrinks; the shortcut hints shrink with an ellipsis.
 

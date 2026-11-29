@@ -87,4 +87,17 @@ for (const ex of EXAMPLES) {
   assert.equal(odd.vehicles[0].camRate, 10);
 }
 
+// vehicle size: kept by files and links; missing -> defaults (4.9 x 1.9 m); clamped to the field range
+{
+  const c = structuredClone(EXAMPLES[0].scenario);
+  c.vehicles[0].length = 10; c.vehicles[0].width = 2.5;
+  const back = io.parseScenario(io.serializeScenario(c));
+  assert.equal(back.vehicles[0].length, 10);
+  assert.equal(back.vehicles[0].width, 2.5);
+  const old = io.parseScenario(JSON.stringify({ ...c, vehicles: [{ id: 1, x: 10 }] }));
+  assert.equal(old.vehicles[0].length, 4.9);
+  assert.equal(old.vehicles[0].width, 1.9);
+  assert.equal(io.parseScenario(JSON.stringify({ ...c, vehicles: [{ id: 1, x: 10, length: 99 }] })).vehicles[0].length, 20);
+}
+
 console.log('all io tests passed');

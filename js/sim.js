@@ -28,7 +28,7 @@ export const DRIVER_DEFAULTS = {
 
 // A vehicle of a scenario with every field set (defaults for the missing ones).
 export function newVehicle(fields) {
-  const v = { speed: VEHICLE_DEFAULTS.speed, accel: VEHICLE_DEFAULTS.accel, ...DRIVER_DEFAULTS, ...fields };
+  const v = { speed: VEHICLE_DEFAULTS.speed, accel: VEHICLE_DEFAULTS.accel, length: VEHICLE_DEFAULTS.length, width: VEHICLE_DEFAULTS.width, ...DRIVER_DEFAULTS, ...fields };
   v.targetSpeed = fields.targetSpeed ?? v.speed;
   return v;
 }
@@ -88,6 +88,10 @@ export const PARAMS = [
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'targetSpeed', label: 'Target speed', unit: 'm/s', min: 0, max: 70, step: 0.5, disabledBy: 'profile' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'accel', label: 'Acceleration', unit: 'm/s²', min: 0.1, max: 10, step: 0.1, disabledBy: 'profile',
     note: MOTION_NOTE },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Size', key: 'length', label: 'Length', unit: 'm', min: 2, max: 20, step: 0.1 },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Size', key: 'width', label: 'Width', unit: 'm', min: 1, max: 3, step: 0.1,
+    note: 'Used for gaps and collisions (rear of the vehicle ahead) and sent in CAMs (vehicleLength, vehicleWidth). '
+      + 'Default 4.9 × 1.9 m.' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'reactionTime', label: 'Reaction time', unit: 's', min: 0, max: 5, step: 0.1 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'brakeDecel', label: 'Brake decel.', unit: 'm/s²', min: 1, max: 10, step: 0.5 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'brakeJerk', label: 'Brake jerk', unit: 'm/s³', min: 0, max: 50, step: 1 },

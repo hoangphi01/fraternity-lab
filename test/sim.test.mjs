@@ -170,4 +170,13 @@ assert.deepEqual(tr.v, sim.history.v[1].slice(0, tr.v.length));
   }
 }
 
+// vehicle length: the rear-end example with V1 10 m long (instead of 4.9 m). Hand: gap 120 - 10 - 80 = 30 m;
+// V2 closes 25 m while speeding up from 20 to 30 m/s (5 s), the last 5 m at 10 m/s (0.5 s) -> 5.5 s
+{
+  const sc = defaultScenario(); // the rear-end example
+  sc.vehicles[0].length = 10;
+  const s = new Simulation(sc, new EventLog());
+  for (let k = 0; !s.finished && k < 100000; k++) s.step();
+  assert.ok(Math.abs(s.collisions[0].t - 5.5) < 1e-6, `collision at ${s.collisions[0].t}`);
+}
 console.log('all sim tests passed');

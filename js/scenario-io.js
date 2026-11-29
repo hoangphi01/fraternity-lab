@@ -46,7 +46,7 @@ function validate(raw) {
     for (const p of PARAMS.filter((q) => q.target === 'vehicle' && q.type !== 'points')) {
       if (p.type === 'toggle') v[p.key] = typeof r[p.key] === 'boolean' ? r[p.key] : DRIVER_DEFAULTS[p.key];
       else if (p.type === 'choice') v[p.key] = p.options.some(([k]) => k === r[p.key]) ? r[p.key] : DRIVER_DEFAULTS[p.key];
-      else v[p.key] = normalize(v[p.key] ?? num(r[p.key], DRIVER_DEFAULTS[p.key]), range(p, out));
+      else v[p.key] = normalize(v[p.key] ?? num(r[p.key], DRIVER_DEFAULTS[p.key] ?? VEHICLE_DEFAULTS[p.key]), range(p, out));
     }
     const profile = validProfile(r.profile, out);
     if (profile.length) v.profile = profile;

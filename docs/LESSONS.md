@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: hover arrows over the text
+- **What:** hovering a number field showed "‹ ength 12.0 r ›": the ‹ › arrows covered the first letter of the label and the unit.
+- **Why:** the arrows (14 px) float over the field, but the field had only 8 px of padding, so they covered 6 px of text. The style audit checks layout at rest, not hover states.
+- **Rule:** a floating hover part sits over padding at least as wide as itself; screenshots of hover states belong to the checks of any widget change.
+
 ## 2026-11-29: hand values that were rounded or miscalculated
 - **What:** two jerk-test expectations failed while the code was right: a stopping distance typed as 39.24333 instead of 39.243333…, and a note claiming that a 1 m/s vehicle "reaches only 1.41 m/s²" (it reaches 10 × √0.2 = 4.47 m/s² before it stops, so it does trigger).
 - **Rule:** write expected values as the formula (`11.64 + 18.2 ** 2 / 12`), not a rounded number; when a hand value and the tool disagree, recompute the hand value step by step and inspect the run (log, messages) before touching the code.

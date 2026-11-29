@@ -20,6 +20,7 @@ export function vehicleFacts(sim, id) {
     rows: [
       ['Position', `${v.x.toFixed(1)} m`],
       ['Speed', `${v.speed.toFixed(1)} m/s`],
+      ['Size', `${v.length.toFixed(1)} × ${v.width.toFixed(1)} m`],
       ['Warned at', sec(v.warnedAt)],
       ['Brakes at', v.brakeStart === undefined ? '—' : `${sec(v.brakeStart)} · ${CAUSE[v.brakeCause] ?? ''}`],
       ['Crashed at', sec(v.crashedAt)],

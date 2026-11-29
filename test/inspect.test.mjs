@@ -16,6 +16,7 @@ assert.equal(f.title, 'V3');
 assert.equal(f.state, 'Setup');
 assert.equal(row(f, 'Position'), '206.0 m');
 assert.equal(row(f, 'Speed'), '20.0 m/s');
+assert.equal(row(f, 'Size'), '4.9 × 1.9 m');
 assert.equal(row(f, 'Warned at'), '—');
 assert.equal(row(f, 'V2X'), 'equipped · 0 DENM received');
 assert.equal(row(f, 'CAM'), '—');

@@ -237,7 +237,7 @@ function addVehicle(x, from) {
 
 function duplicateVehicle(id) {
   const v = scenario.vehicles.find((o) => o.id === id);
-  addVehicle(v.x - VEHICLE_DEFAULTS.length - 10, v); // 10 m gap behind the original
+  addVehicle(v.x - (v.length ?? VEHICLE_DEFAULTS.length) - 10, v); // 10 m gap behind the original
 }
 
 function frameSelected() {
