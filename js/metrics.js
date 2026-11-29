@@ -30,6 +30,8 @@ export function computeMetrics(sim) {
     }
   }
 
+  if (sim.minGap && (!minGap || sim.minGap.value <= minGap.value)) minGap = { ...sim.minGap }; // inside steps (exact contact time)
+
   const vehicles = sim.vehicles.map((v) => ({
     id: v.id,
     startX: H.x[v.id][0],

@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a fast vehicle passed through the one ahead
+- **What:** with a time step of 0.5 s or more, a follower at 70 m/s jumped past a stopped vehicle within one step; the run reported no collision and a minimum gap of 5.1 m. With dt = 1 s a chain example listed the wrong pairs (V4→V1). Found by an independent review that ran the code, not by our tests.
+- **Why:** collisions were checked only at the end of a step, after sorting vehicles by their new positions; collision times were the end of the step; reaching the target speed inside a step used the average speed, which is wrong.
+- **Rule:** take neighbours from the order at the start of the step, search the first contact on the continuous motion, apply the earliest contact first and repeat (time order), and test that results do not depend on dt (convergence tests with hand-calculated answers).
+
 ## 2026-11-29: layouts that break when a panel gets narrow
 - **What:** in a narrow Properties panel the number fields wrapped ("20.0" and "m/s" on two lines) and the label disappeared; the status bar text was cut at 1024 px.
 - **Why:** the hidden arrows of a number field still took space (`visibility: hidden`); grid columns `1fr` did not shrink below their content; nothing set `nowrap` or an ellipsis; splitters allowed any width down to 120 px.

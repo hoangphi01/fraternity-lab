@@ -59,6 +59,45 @@ export function speedAt(v, x0, x) {
   return pv;
 }
 
+const SAMPLES = 16; // gap samples per step for the collision search
+
+// Motion of a vehicle during one step, s in [0, dt]. Target/accel model: constant acceleration until
+// the target speed is reached (possibly inside the step), then constant speed. Speed profile: constant
+// acceleration from the speed at the start of the step to the profile speed ahead. Stopped vehicles stay.
+function motionOf(v, dt) {
+  const m = { x0: v.x, v0: v.speed, a: 0, tSat: 0, vEnd: v.speed, freezeAt: Infinity, freezeX: 0 };
+  if (v.crashed) { m.v0 = 0; m.vEnd = 0; return m; }
+  if (v.profile?.length) {
+    m.vEnd = speedAt(v, v.x0, v.x + LOOK_AHEAD);
+    m.a = (m.vEnd - m.v0) / dt;
+    m.tSat = dt;
+    return m;
+  }
+  const dv = v.targetSpeed - v.speed;
+  if (dv !== 0 && v.accel > 0) {
+    m.a = Math.sign(dv) * v.accel;
+    m.tSat = Math.min(dt, Math.abs(dv) / v.accel);
+    m.vEnd = m.tSat < dt ? v.targetSpeed : v.speed + m.a * dt;
+  }
+  return m;
+}
+
+function posAt(m, s) {
+  if (s >= m.freezeAt) return m.freezeX;
+  const s1 = Math.min(s, m.tSat);
+  return m.x0 + m.v0 * s1 + 0.5 * m.a * s1 * s1 + m.vEnd * Math.max(0, s - m.tSat);
+}
+
+function velAt(m, s) {
+  if (s >= m.freezeAt) return 0;
+  return s <= m.tSat ? m.v0 + m.a * s : m.vEnd;
+}
+
+// From time s on, the vehicle stands at x (collision).
+function freeze(m, s, x) {
+  if (s < m.freezeAt) { m.freezeAt = s; m.freezeX = x; }
+}
+
 export function defaultScenario() {
   return {
     roadLength: 500, // m
@@ -93,6 +132,7 @@ export class Simulation {
     }));
     this.links = this.computeLinks();
     this.collisions = []; // { t, follower, lead, closing }
+    this.minGap = null;   // { value, t, follower, lead }: smallest gap, also inside steps
     // History stored by column (plain number arrays, one per vehicle): compact, and easy to plot or export.
     this.history = { t: [], x: {}, v: {} };
     for (const v of this.vehicles) {
@@ -111,24 +151,74 @@ export class Simulation {
     }
   }
 
-  // Follower reaches the rear of the vehicle ahead: both stop at once (model).
-  checkCollisions() {
-    const onRoad = this.vehicles.filter((v) => !v.done).sort((a, b) => b.x - a.x);
-    for (let i = 0; i + 1 < onRoad.length; i++) {
-      const lead = onRoad[i];
-      const f = onRoad[i + 1];
-      const rear = lead.x - lead.length;
-      if (f.x < rear - 1e-9) continue;
-      f.x = rear; // no overlap
-      if (f.crashed && lead.crashed) continue;
-      const closing = f.speed - lead.speed;
-      this.collisions.push({ t: this.time, follower: f.id, lead: lead.id, closing });
-      this.log.add(this.time, 'COLLISION', `V${f.id} hit the rear of V${lead.id}, closing speed ${closing.toFixed(1)} m/s`);
-      for (const v of [f, lead]) {
+  // Collisions inside the step. Neighbours are taken in the order at the START of the step (front to
+  // back), so a follower cannot pass through the vehicle ahead within one step. The first contact of
+  // each pair is found on the continuous motion (16 samples, then bisection); the earliest contact of
+  // all pairs is applied first (both stop there, model), then the search repeats with the frozen
+  // motion, so several collisions in one step happen in time order. this.minGap keeps the smallest gap.
+  findCollisions(onRoad, motion, t0, dt) {
+    const order = [...onRoad].sort((a, b) => b.x - a.x);
+    const pairs = [];
+    for (let i = 0; i + 1 < order.length; i++) {
+      if (!(order[i].crashed && order[i + 1].crashed)) pairs.push({ lead: order[i], f: order[i + 1] });
+    }
+    const gapOf = (p) => (s) => posAt(motion.get(p.lead), s) - p.lead.length - posAt(motion.get(p.f), s);
+    const firstContact = (p) => {
+      const gap = gapOf(p);
+      if (gap(0) <= 0) return 0;
+      let prev = 0;
+      for (let k = 1; k <= SAMPLES; k++) {
+        const s = (dt * k) / SAMPLES;
+        if (gap(s) <= 0) {
+          let lo = prev;
+          let hi = s;
+          for (let j = 0; j < 40; j++) {
+            const mid = (lo + hi) / 2;
+            if (gap(mid) <= 0) hi = mid; else lo = mid;
+          }
+          return hi;
+        }
+        prev = s;
+      }
+      return null;
+    };
+
+    for (;;) {
+      let next = null;
+      for (const p of pairs) {
+        if (p.hit) continue;
+        const s = firstContact(p);
+        if (s !== null && (!next || s < next.s)) next = { p, s };
+      }
+      if (!next) break;
+      const { p, s } = next;
+      p.hit = true;
+      const ml = motion.get(p.lead);
+      const mf = motion.get(p.f);
+      const closing = velAt(mf, s) - velAt(ml, s);
+      const xl = posAt(ml, s);
+      freeze(ml, s, xl);
+      freeze(mf, s, xl - p.lead.length); // no overlap
+      const t = t0 + s;
+      this.collisions.push({ t, follower: p.f.id, lead: p.lead.id, closing });
+      if (!this.minGap || this.minGap.value > 0) this.minGap = { value: 0, t, follower: p.f.id, lead: p.lead.id }; // exact contact time
+      this.log.add(t, 'COLLISION', `V${p.f.id} hit the rear of V${p.lead.id}, closing speed ${closing.toFixed(1)} m/s`);
+      for (const v of [p.f, p.lead]) {
+        v.x = posAt(motion.get(v), dt);
         v.speed = 0;
         v.targetSpeed = 0;
         v.crashed = true;
-        v.crashedAt ??= this.time;
+        v.crashedAt ??= t;
+      }
+    }
+
+    // smallest gap inside the step, on the final motion
+    for (const p of pairs) {
+      const gap = gapOf(p);
+      for (let k = 0; k <= SAMPLES; k++) {
+        const s = (dt * k) / SAMPLES;
+        const g = Math.max(0, gap(s));
+        if (!this.minGap || g < this.minGap.value) this.minGap = { value: g, t: t0 + s, follower: p.f.id, lead: p.lead.id };
       }
     }
   }
@@ -156,24 +246,23 @@ export class Simulation {
       for (const l of this.links) this.log.add(this.time, 'LINK', `V${l.replace('-', ' <-> V')} in range`);
     }
     const dt = this.scenario.timeStep;
-    this.time += dt;
-    for (const v of this.vehicles) {
-      if (v.done || v.crashed) continue;
-      const before = v.speed;
+    const t0 = this.time;
+    const onRoad = this.vehicles.filter((v) => !v.done);
+    const motion = new Map(onRoad.map((v) => [v, motionOf(v, dt)]));
+    this.findCollisions(onRoad, motion, t0, dt);
+    this.time = t0 + dt;
+    for (const v of onRoad) {
+      if (v.crashed) continue;
+      const m = motion.get(v);
+      v.x = posAt(m, dt);
+      v.speed = velAt(m, dt);
       if (v.profile?.length) {
-        v.speed = speedAt(v, v.x0, v.x + LOOK_AHEAD);
-        v.x += ((before + v.speed) / 2) * dt;
         const zero = v.profile.find((p) => p.v === 0 && p.s > v.x0 && p.s >= v.x - 1);
         if (v.speed < STOP_SPEED && zero && zero.s - v.x <= 1) {
           v.x = zero.s;
           v.speed = 0;
           v.targetSpeed = 0;
         }
-      } else {
-        const dv = v.targetSpeed - v.speed;
-        const maxDv = v.accel * dt;
-        v.speed = Math.abs(dv) <= maxDv ? v.targetSpeed : v.speed + Math.sign(dv) * maxDv;
-        v.x += ((before + v.speed) / 2) * dt; // exact for constant acceleration
       }
       if (v.speed === 0 && v.targetSpeed === 0 && !v.idle) {
         v.idle = true;
@@ -185,7 +274,6 @@ export class Simulation {
         this.log.add(this.time, `V${v.id}`, 'reached the end of the road');
       }
     }
-    this.checkCollisions();
     this.record();
     const links = this.computeLinks();
     for (const l of links) if (!this.links.has(l)) this.log.add(this.time, 'LINK', `V${l.replace('-', ' <-> V')} in range`);

@@ -75,8 +75,8 @@ assert.ok(v1.crashed && v2.crashed);
 assert.ok(v2.x <= v1.x - v1.length + 1e-9, 'no overlap after the collision');
 const hit = log.entries.find((e) => e.source === 'COLLISION');
 assert.ok(hit, 'collision logged');
-// gap 100 - 4.9 - 50 = 45.1 m closes at 10 m/s -> 4.51 s
-assert.ok(Math.abs(hit.simTime - 4.55) < 0.051, `collision at ${hit.simTime}`);
+// gap 100 - 4.9 - 50 = 45.1 m closes at 10 m/s -> 4.51 s (exact contact time, not the end of a step)
+assert.ok(Math.abs(hit.simTime - 4.51) < 1e-6, `collision at ${hit.simTime}`); // 45.1 m / 10 m/s, found inside the step
 assert.match(hit.message, /^V2 hit the rear of V1, closing speed 10\.0 m\/s$/);
 assert.ok(sim.finished, 'finished when all vehicles are crashed');
 
@@ -124,5 +124,50 @@ assert.ok(log.entries.some((e) => e.source === 'V1' && e.message === 'stopped'))
 // planned trace: the same core, the vehicle alone
 const tr = plannedTrace({ roadLength: 1000, timeStep: 0.05, range: 300, vehicles: [] }, { id: 7, x: 0, speed: 10, targetSpeed: 10, accel: 2, profile: pv.profile }, 120);
 assert.deepEqual(tr.v, sim.history.v[1].slice(0, tr.v.length));
+
+// 12. collisions at any time step (a follower must not pass through the vehicle ahead within one step)
+{
+  const { EXAMPLES } = await import(base + 'examples.js');
+  const runSc = (sc) => { const r = new Simulation(sc, new EventLog()); for (let i = 0; i < 100000 && !r.finished && r.time < 300; i++) r.step(); return r; };
+  // fast follower into a stopped vehicle: (110 - 4.9 - 50) / 70 = 0.787 s at every dt
+  for (const dt of [0.01, 0.05, 0.2, 0.5, 1]) {
+    const r = runSc({ roadLength: 500, timeStep: dt, range: 300, vehicles: [
+      { id: 1, x: 110, speed: 0, targetSpeed: 0, accel: 2 }, { id: 2, x: 50, speed: 70, targetSpeed: 70, accel: 2 }] });
+    assert.equal(r.collisions.length, 1, `dt ${dt}: one collision`);
+    assert.deepEqual([r.collisions[0].follower, r.collisions[0].lead], [2, 1]);
+    assert.ok(Math.abs(r.collisions[0].t - 55.1 / 70) < 1e-3, `dt ${dt}: collision at ${r.collisions[0].t}`);
+    const v2 = r.vehicles.find((v) => v.id === 2);
+    assert.ok(v2.x <= 110 - 4.9 + 1e-9, `dt ${dt}: no overlap (${v2.x})`);
+  }
+  // chain collision at dt = 1: only neighbours hit each other, front to back
+  const ex = structuredClone(EXAMPLES.find((e) => e.name.startsWith('Lead vehicle brakes')).scenario);
+  ex.timeStep = 1;
+  assert.deepEqual(runSc(ex).collisions.map((c) => `${c.follower}->${c.lead}`), ['2->1', '3->2', '4->3', '5->4']);
+  // collisions in one step are resolved in time order: here the rear pair touches first.
+  // V1 stands at 200, V2 at 150 moving 10 m/s (reaches V1's rear 195.1 at 4.51 s),
+  // V3 at 100 moving 60 m/s (reaches V2's rear: gap 150-4.9-100 = 45.1 closes at 50 m/s -> 0.902 s).
+  // With dt = 5 both happen in the first step; V3->V2 at 0.902 s stops V2, so V2 never reaches V1.
+  {
+    const r = runSc({ roadLength: 500, timeStep: 5, range: 300, vehicles: [
+      { id: 1, x: 200, speed: 0, targetSpeed: 0, accel: 2 },
+      { id: 2, x: 150, speed: 10, targetSpeed: 10, accel: 2 },
+      { id: 3, x: 100, speed: 60, targetSpeed: 60, accel: 2 }] });
+    assert.deepEqual(r.collisions.map((c) => `${c.follower}->${c.lead}`), ['3->2'], 'V2 is stopped by V3 before it reaches V1');
+    assert.ok(Math.abs(r.collisions[0].t - 45.1 / 50) < 1e-3);
+  }
+  // braking lead (20 m/s, 5 m/s², stops at 140 m at t = 4 s), follower at 20 m/s from 50 m:
+  // gap 45.1 - 2.5 t² stays > 0 until the lead stops; then the follower reaches 135.1 m at 85.1 / 20 = 4.255 s
+  for (const dt of [0.3, 0.07, 0.01]) {
+    const r = runSc({ roadLength: 500, timeStep: dt, range: 300, vehicles: [
+      { id: 1, x: 100, speed: 20, targetSpeed: 0, accel: 5 }, { id: 2, x: 50, speed: 20, targetSpeed: 20, accel: 2 }] });
+    assert.equal(r.collisions.length, 1, `dt ${dt}`);
+    assert.ok(Math.abs(r.collisions[0].t - 4.255) < 1e-3, `dt ${dt}: collision at ${r.collisions[0].t}`);
+  }
+  // a vehicle that reaches its target speed inside a step: exact position (20 -> 0 at 5 m/s² stops after 40 m)
+  for (const dt of [0.05, 0.3, 0.7]) {
+    const r = runSc({ roadLength: 500, timeStep: dt, range: 300, vehicles: [{ id: 1, x: 0, speed: 20, targetSpeed: 0, accel: 5 }] });
+    assert.ok(Math.abs(r.vehicles[0].x - 40) < 1e-9, `dt ${dt}: stopped at ${r.vehicles[0].x}`);
+  }
+}
 
 console.log('all sim tests passed');

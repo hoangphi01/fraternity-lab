@@ -16,6 +16,7 @@ assert.equal(m.collisions.length, 1);
 assert.deepEqual([m.collisions[0].follower, m.collisions[0].lead], [2, 1]);
 // TTC = gap / closing speed: at t = 0 it is 45.1 / 10 = 4.51 s and it falls to 0 at the collision
 assert.ok(Math.abs(m.minGap.value) < 1e-9 && m.minGap.follower === 2, `min gap ${m.minGap.value}`);
+assert.ok(Math.abs(m.minGap.t - m.collisions[0].t) < 1e-9, 'min gap 0 is reported at the contact time');
 assert.ok(m.minTTC.value < 0.06, `min TTC ${m.minTTC.value}`);
 assert.equal(m.vehicles.find((v) => v.id === 2).maxSpeed, 20);
 
