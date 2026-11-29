@@ -1,0 +1,73 @@
+# PRD: V2X Lab
+
+## 1. Problem
+
+V2X software is hard to observe. Unit tests pass and topics print numbers, but it is not visible which vehicle sends which message, when, why, and what the receivers do with it. This makes the behaviour hard to learn, to explain and to debug.
+
+## 2. Goal
+
+A browser tool that shows C-ITS message exchange between vehicles step by step, with adjustable parameters, so that a person can see cause and effect: "this vehicle braked, so it generated this message, these vehicles received it, and this is what they decided".
+
+## 3. Users
+
+- Students and engineers learning C-ITS (CAM, DENM, GeoNetworking).
+- Developers who want to compare their implementation with the standard.
+- Presenters who need a live demo.
+
+## 4. Principles
+
+1. **Faithful to the standard.** Standard values cite their source (document, version, clause). Model choices are labelled as model choices.
+2. **Step by step.** Every run can be paused and stepped; the current step is highlighted.
+3. **Static and simple.** Runs in the browser from static files. No server, no build step, no account.
+4. **Building blocks.** Features are added as separate blocks with a fixed contract (see [ARCHITECTURE.md](ARCHITECTURE.md)).
+
+## 5. Scope
+
+### Milestone 0: frame (done)
+- Straight road, N vehicles, constant speed.
+- Toolbar: Play / Pause, Step, Reset, speed, add / remove vehicle.
+- Scenario and vehicle settings, editable in setup only.
+- Range model: vehicles within distance D are linked.
+- Event log with timestamps, `.txt` export.
+
+### Milestone 1: CAM generation
+- Show each CAM transmission as a pulse.
+- CAM generation rules of ETSI EN 302 637-2 v1.4.1, clause 6.1.3: generation interval between T_GenCamMin = 100 ms and T_GenCamMax = 1 000 ms; a new CAM when heading changes more than 4°, position more than 4 m, or speed more than 0.5 m/s since the last CAM; the N_GenCam rule.
+- Vehicle controls that change heading and speed during a run.
+- Option to compare with a fixed-rate sender.
+
+### Milestone 2: DENM lifecycle (EEBL scenario)
+- A lead vehicle brakes hard; a DENM is triggered, repeated, updated and terminated (cancellation or negation), following ETSI EN 302 637-3 v1.3.1 (AppDENM_trigger / update / termination, repetitionInterval, repetitionDuration, validityDuration, relevance and destination area).
+- Receivers inside the relevance area raise a warning.
+- Metrics: time to collision, minimum gap.
+
+### Later
+- GeoNetworking forwarding of GeoBroadcast packets (SIMPLE and contention-based forwarding), after adding ETSI EN 302 636-4-1 as a source.
+- Pipeline inside one ITS station: ROS 2 topic → sender → ASN.1 structure → encoded bytes → GeoNetworking router → radio, and back.
+- UPER encoding of a CAM, field by field and bit by bit, from real encoder output.
+- Replay of recorded runs (ROS bag, pcap).
+- Packet loss and latency in the channel model.
+
+### Non-goals
+- Running a real autonomous driving stack or a real protocol stack in the browser.
+- Radio propagation physics beyond a simple channel model.
+- Security (certificates, signatures).
+
+## 6. Requirements
+
+| ID | Requirement |
+|---|---|
+| F1 | Parameters can be set before a run and are locked during it; Reset returns to setup. |
+| F2 | Play, Pause and Step work at any point of a run; playback speed is adjustable. |
+| F3 | Vehicles can be added and removed (up to 50). |
+| F4 | Every event is logged with wall-clock time and simulation time; the log can be exported as `.txt`. |
+| F5 | Selecting a vehicle shows its settings and its communication range. |
+| N1 | Works in current desktop browsers; usable on a phone-sized screen. |
+| N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |
+| N3 | Identical parameters give identical runs (deterministic). |
+| N4 | Light and dark theme. |
+
+## 7. Open questions
+
+- License of the project.
+- Whether channel loss should be random (seeded) or scripted.
