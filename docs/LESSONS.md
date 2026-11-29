@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: layouts that break when a panel gets narrow
+- **What:** in a narrow Properties panel the number fields wrapped ("20.0" and "m/s" on two lines) and the label disappeared; the status bar text was cut at 1024 px.
+- **Why:** the hidden arrows of a number field still took space (`visibility: hidden`); grid columns `1fr` did not shrink below their content; nothing set `nowrap` or an ellipsis; splitters allowed any width down to 120 px.
+- **Rule:** follow the "No broken layout" rules in STYLE_RULE; run `tools/style-audit.mjs` after CSS or widget changes. The audit checks the DOM only, so also look at a screenshot of the tightest layout for text drawn on canvases.
+
 ## 2026-11-29: a speed profile that fed on itself
 - **What:** with a speed profile, a vehicle reached 25 m/s at 126 m although the profile gave about 20.7 m/s there.
 - **Why:** the interpolation started from `v.speed`, which is the *current* speed while running; every step moved the starting point, so the speed ran away. The first tests checked only the maximum speed and the stop position, so they passed.

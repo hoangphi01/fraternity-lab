@@ -58,6 +58,14 @@ The screen is split into areas, each with its own 28 px header (title left, area
 
 ## 4. Controls
 
+**No broken layout (checked by `tools/style-audit.mjs`):**
+- A single-line control never wraps: `white-space: nowrap`; the part that may shrink has `min-width: 0` and `text-overflow: ellipsis`; values and units are never cut.
+- Grid and flex children that hold fields use `minmax(0, 1fr)` / `min-width: 0`, so they can shrink instead of pushing out of their area.
+- Hover-only parts (arrows of number fields) float over the control and take no space.
+- Every splitter has a minimum size for its area (`data-min`), below which the content would break.
+- The status text never shrinks; the shortcut hints shrink with an ellipsis.
+
+
 - Buttons and selects: 24 px high, radius 4 px, `--field` background, no border; hover `--field-hover`.
 - Icon buttons: 26 × 24 px, transparent; active or "on" state uses `--accent-soft` and `--accent`.
 - **Number fields** (`js/ui/numfield.js`): 22 px high, label left, value and unit right; drag sideways to change (4 px per step), click to type, ‹ › on hover, arrow keys when focused. Values are clamped to min/max, rounded to the step and always shown with a dot.

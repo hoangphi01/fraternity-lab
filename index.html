@@ -52,14 +52,14 @@
       </div>
     </section>
 
-    <div class="splitter v" data-target="right" data-dim="width" data-from="end"></div>
+    <div class="splitter v" data-target="right" data-dim="width" data-from="end" data-min="260"></div>
 
     <div id="right">
       <section id="outliner-area" class="area">
         <header class="area-head"><span class="area-title"><i data-lucide="folder"></i> Outliner</span></header>
         <div id="outliner" class="scroll"></div>
       </section>
-      <div class="splitter h" data-target="outliner-area" data-dim="height" data-from="start"></div>
+      <div class="splitter h" data-target="outliner-area" data-dim="height" data-from="start" data-min="90"></div>
       <section id="properties-area" class="area">
         <header class="area-head"><span class="area-title"><i data-lucide="sliders-horizontal"></i> Properties</span></header>
         <div id="properties"></div>
@@ -67,7 +67,7 @@
     </div>
   </div>
 
-  <div class="splitter h" data-target="bottom" data-dim="height" data-from="end"></div>
+  <div class="splitter h" data-target="bottom" data-dim="height" data-from="end" data-min="140"></div>
 
   <section id="bottom" class="area">
     <header class="area-head">
@@ -107,7 +107,7 @@
   </section>
 
   <footer id="statusbar">
-    <span>Space Play · → Step · R Reset · Right click for menu · Drag vehicle to move · Wheel zoom · Drag empty to pan · Home Frame all · F Frame selected · ⇧D Duplicate · T Theme</span>
+    <span class="hints">Space Play · → Step · R Reset · Right click for menu · Drag vehicle to move · Wheel zoom · Drag empty to pan · Home Frame all · F Frame selected · ⇧D Duplicate · T Theme</span>
     <span class="spacer"></span>
     <span id="status"></span>
   </footer>

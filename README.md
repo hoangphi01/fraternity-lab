@@ -60,6 +60,7 @@ js/ui/*.js               editors and widgets: viewport, outliner, properties, nu
                          floating panel, layout, download
 js/main.js               wiring: selection, run loop, keyboard, theme
 test/                    tests (Node.js)
+tools/style-audit.mjs    checks for broken layouts in a real browser engine (Playwright)
 docs/                    product, architecture, guide, style rules, lessons
 ```
 

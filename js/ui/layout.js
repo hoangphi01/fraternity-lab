@@ -10,7 +10,8 @@ export function initLayout(onResize) {
     const target = document.getElementById(s.dataset.target);
     const dim = s.dataset.dim;    // 'width' | 'height'
     const from = s.dataset.from;  // 'start': size grows with the pointer; 'end': size shrinks
-    if (saved[target.id]) target.style[dim] = `${saved[target.id]}px`;
+    const min = Number(s.dataset.min) || 120; // below this the area's content would break
+    if (saved[target.id]) target.style[dim] = `${Math.max(min, saved[target.id])}px`;
 
     s.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -22,7 +23,7 @@ export function initLayout(onResize) {
         const p = horizontal ? ev.clientX : ev.clientY;
         let size = from === 'end' ? (horizontal ? r.right : r.bottom) - p : p - (horizontal ? r.left : r.top);
         const limit = horizontal ? window.innerWidth : window.innerHeight;
-        size = Math.round(Math.min(limit * 0.7, Math.max(120, size)));
+        size = Math.round(Math.min(limit * 0.7, Math.max(min, size)));
         target.style[dim] = `${size}px`;
         saved[target.id] = size;
         onResize();
