@@ -9,7 +9,7 @@ const { EventLog } = await import(base + 'log.js');
 // round trip through a file and through a link
 const sc = defaultScenario();
 assert.deepEqual(io.parseScenario(io.serializeScenario(sc)), sc);
-assert.deepEqual(io.decodeHash(io.encodeHash(sc)), sc);
+assert.deepEqual(io.decodeHash(io.encodeHash(sc)).scenario, sc);
 assert.match(io.encodeHash(sc), /^#s=[A-Za-z0-9_-]+$/, 'link part is URL-safe');
 
 // a bare scenario object (without the file wrapper) is accepted

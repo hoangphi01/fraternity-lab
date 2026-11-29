@@ -99,6 +99,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F12 | Results of a run (collisions, min gap, min TTC) are shown and the run can be exported as CSV. |
 | F13 | A command window accepts MATLAB-like commands without evaluating code. |
 | F14 | A parameter sweep runs the scenario for a range of values and plots a metric. |
+| F15 | Every result and export carries a stamp (tool version, scenario id, time step); links and files store the tool version and warn on a different major.minor. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

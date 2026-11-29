@@ -74,6 +74,12 @@ Messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1
 - One logical change per commit; run the tests before committing.
 - No co-author or tool attribution lines.
 
-## 7. Publishing (GitHub Pages)
+## 7. Versions and stamps
+
+- `TOOL_VERSION` in `js/version.js` follows `major.minor.patch`. Raise **minor** when a model or a metric changes (results may differ), **patch** for fixes that do not change results, **major** for breaking file or link formats.
+- Every result carries a stamp: `V2X Lab <version> · scenario <id> · dt <s> · <local time>` (Results, CSV, sweep CSV, log). The scenario id is a hash of the scenario with sorted keys.
+- Links and `.json` files store the version that made them; opening a link from another major.minor shows a warning.
+
+## 8. Publishing (GitHub Pages)
 
 The site is served from the `main` branch root. `.nojekyll` disables Jekyll processing, so files are served as they are.

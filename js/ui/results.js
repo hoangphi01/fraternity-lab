@@ -25,7 +25,7 @@ function table(head, rows) {
   return t;
 }
 
-export function createResults(root, { getSim, isPlaying }) {
+export function createResults(root, { getSim, isPlaying, getStamp }) {
   let builtKey = null;
 
   function render() {
@@ -38,6 +38,7 @@ export function createResults(root, { getSim, isPlaying }) {
     if (isPlaying()) { root.appendChild(el('p', 'hint', 'Running… results are shown when the run is paused or finished.')); return; }
 
     const m = computeMetrics(sim);
+    root.appendChild(el('p', 'stamp', getStamp()));
     const stats = root.appendChild(el('div', 'stats'));
     const stat = (label, value, sub, danger) => {
       const s = stats.appendChild(el('div', 'stat' + (danger ? ' danger' : '')));

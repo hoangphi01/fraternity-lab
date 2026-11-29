@@ -14,13 +14,15 @@ import { initFloatPanel } from './ui/floatpanel.js';
 import { downloadText } from './ui/download.js';
 import { parseScenario, serializeScenario, encodeHash, decodeHash } from './scenario-io.js';
 import { EXAMPLES } from './examples.js';
+import { TOOL_VERSION, sameMinor } from './version.js';
+import { stampLine, withStamp } from './stamp.js';
 import { toCSV } from './metrics.js';
 import { createResults } from './ui/results.js';
 import { createConsole } from './ui/console.js';
 import { createSweepView } from './ui/sweepview.js';
 import { createCommands } from './commands.js';
 
-const VERSION = '0.2.0';
+
 const MAX_VEHICLES = 50;
 const $ = (id) => document.getElementById(id);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -89,7 +91,7 @@ const outliner = createOutliner($('outliner'), {
 });
 
 const timeline = createTimeline($('timeline'), { getSim: () => sim });
-const results = createResults($('results'), { getSim: () => sim, isPlaying: () => playing });
+const results = createResults($('results'), { getSim: () => sim, isPlaying: () => playing, getStamp: () => stampLine(sim.scenario) });
 const speedChart = createSpeedChart($('speed-chart'), { getSim: () => sim, getSelected: () => selectedId });
 new ResizeObserver(() => { speedChart.resize(); speedChart.draw(); }).observe($('speed-chart'));
 new ResizeObserver(() => { timeline.resize(); timeline.draw(); }).observe($('timeline'));
@@ -121,7 +123,7 @@ function refresh() {
   $('btn-step').disabled = sim.finished || playing;
   $('time').textContent = `t = ${sim.time.toFixed(2)} s`;
   const mode = sim.finished ? 'Finished' : playing ? 'Running' : sim.started ? 'Paused' : 'Setup';
-  $('status').textContent = `${mode} · ${plural(sim.vehicles.length, 'vehicle')} · ${plural(sim.links.size, 'link')} · V2X Lab ${VERSION}`;
+  $('status').textContent = `${mode} · ${plural(sim.vehicles.length, 'vehicle')} · ${plural(sim.links.size, 'link')} · V2X Lab ${TOOL_VERSION}`;
   outliner.sync();
   properties.sync();
   viewport.draw({ overlays });
@@ -286,10 +288,10 @@ $('btn-record').onclick = () => {
   setIcon($('btn-record'), log.recording ? 'circle-dot' : 'circle');
 };
 
-$('btn-export').onclick = () => downloadText(`v2x-lab-log-${fileStamp()}.txt`, log.toText());
+$('btn-export').onclick = () => downloadText(`v2x-lab-log-${fileStamp()}.txt`, withStamp(log.toText(), scenario));
 
 $('btn-clear').onclick = () => log.clear();
-$('btn-csv').onclick = () => downloadText(`v2x-lab-run-${fileStamp()}.csv`, toCSV(sim), 'text/csv');
+$('btn-csv').onclick = () => downloadText(`v2x-lab-run-${fileStamp()}.csv`, withStamp(toCSV(sim), sim.scenario), 'text/csv');
 
 log.onChange((entry) => {
   const pre = $('log');
@@ -387,7 +389,7 @@ $('btn-share').onclick = async () => {
 
 const sweepView = createSweepView($('sweep'), {
   getScenario: () => scenario,
-  onExportCSV: (text) => downloadText(`v2x-lab-sweep-${fileStamp()}.csv`, text, 'text/csv'),
+  onExportCSV: (text) => downloadText(`v2x-lab-sweep-${fileStamp()}.csv`, withStamp(text, scenario), 'text/csv'),
 });
 
 // what the commands may do with the app
@@ -443,7 +445,16 @@ initFloatPanel($('speed-box'));
 
 try {
   const fromLink = decodeHash(location.hash);
-  if (fromLink) loadScenario(fromLink, 'link');
+  if (fromLink) {
+    loadScenario(fromLink.scenario, `link (made with ${fromLink.tool ? `V2X Lab ${fromLink.tool}` : 'an older version'})`);
+    if (!sameMinor(fromLink.tool, TOOL_VERSION)) {
+      openDialog({
+        icon: 'triangle-alert',
+        title: 'Link from another version',
+        text: `This link was made with ${fromLink.tool ? `V2X Lab ${fromLink.tool}` : 'an older version of V2X Lab'}; this is ${TOOL_VERSION}. The scenario is loaded, but results can differ if the model changed. Compare with the stamp of the original result.`,
+      });
+    }
+  }
 } catch (e) {
   showError('Cannot load the scenario from the link', e);
 }

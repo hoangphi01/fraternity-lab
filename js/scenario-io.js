@@ -2,6 +2,7 @@
 // unknown keys are dropped, numbers are clamped and rounded to the ranges in PARAMS.
 import { PARAMS, VEHICLE_DEFAULTS, MAX_PROFILE_POINTS, defaultScenario } from './sim.js';
 import { normalize } from './numbers.js';
+import { TOOL_VERSION } from './version.js';
 
 export const MAX_VEHICLES = 50;
 const FORMAT = 'v2x-lab-scenario';
@@ -11,7 +12,7 @@ const num = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : 
 const range = (p, scenario) => ({ min: p.min, max: typeof p.max === 'string' ? scenario[p.max] : p.max, step: p.step });
 
 export function serializeScenario(scenario) {
-  return JSON.stringify({ format: FORMAT, version: VERSION, scenario }, null, 2) + '\n';
+  return JSON.stringify({ format: FORMAT, version: VERSION, tool: TOOL_VERSION, scenario }, null, 2) + '\n';
 }
 
 export function parseScenario(text) {
@@ -72,14 +73,17 @@ function fromBase64Url(s) {
 }
 
 export function encodeHash(scenario) {
-  return '#s=' + toBase64Url(JSON.stringify(scenario));
+  return '#s=' + toBase64Url(JSON.stringify({ format: FORMAT, version: VERSION, tool: TOOL_VERSION, scenario }));
 }
 
-// null when the link has no scenario; throws when it has a broken one.
+// { scenario, tool } (tool: version that made the link, null for old links); null when the link has
+// no scenario; throws when it has a broken one.
 export function decodeHash(hash) {
   if (!hash || !hash.startsWith('#s=')) return null;
   try {
-    return parseScenario(fromBase64Url(hash.slice(3)));
+    const text = fromBase64Url(hash.slice(3));
+    const obj = JSON.parse(text);
+    return { scenario: parseScenario(text), tool: obj && obj.format === FORMAT && typeof obj.tool === 'string' ? obj.tool : null };
   } catch (e) {
     throw new Error('The link does not contain a valid scenario.');
   }
