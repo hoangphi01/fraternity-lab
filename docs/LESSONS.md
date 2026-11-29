@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: hand values that were rounded or miscalculated
+- **What:** two jerk-test expectations failed while the code was right: a stopping distance typed as 39.24333 instead of 39.243333…, and a note claiming that a 1 m/s vehicle "reaches only 1.41 m/s²" (it reaches 10 × √0.2 = 4.47 m/s² before it stops, so it does trigger).
+- **Rule:** write expected values as the formula (`11.64 + 18.2 ** 2 / 12`), not a rounded number; when a hand value and the tool disagree, recompute the hand value step by step and inspect the run (log, messages) before touching the code.
+
+## 2026-11-29: braking that lasts several steps
+- **What:** a braking ramp lasts longer than one time step, but braking motion was built in two places (the step where it starts, and every later step from the current speed and deceleration).
+- **Rule:** one function (`brakeMotion`) gives the braking motion from the time since the brake start, used by both places; a test checks that the stop point is the same for dt 0.2, 0.05 and 0.01.
+
 ## 2026-11-29: a field that stayed locked
 - **What:** in 0.13.0, switching CAM Mode to "Fixed rate" left the Fixed rate field disabled until something else rebuilt Properties.
 - **Why:** Properties rebuilds only when its structure key changes, and the key listed the fields that enable others by hand (`profile`, `brakeEvent`); the new `enabledBy: 'camMode=fixed'` was not in it.

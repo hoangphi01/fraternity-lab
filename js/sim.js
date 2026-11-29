@@ -17,6 +17,7 @@ export const VEHICLE_DEFAULTS = {
 export const DRIVER_DEFAULTS = {
   reactionTime: 1,   // s
   brakeDecel: 6,     // m/s²
+  brakeJerk: 0,      // m/s³, rate at which the deceleration rises (automated braking); 0: full deceleration at once
   equipped: true,    // has V2X (receives and sends EEBL warnings)
   brakeEvent: false, // emergency braking at brakeAt
   brakeAt: 0,        // s
@@ -89,10 +90,15 @@ export const PARAMS = [
     note: MOTION_NOTE },
   { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'reactionTime', label: 'Reaction time', unit: 's', min: 0, max: 5, step: 0.1 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'brakeDecel', label: 'Brake decel.', unit: 'm/s²', min: 1, max: 10, step: 0.5 },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'brakeJerk', label: 'Brake jerk', unit: 'm/s³', min: 0, max: 50, step: 1 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'equipped', type: 'toggle', label: 'V2X equipped' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'brakeEvent', type: 'toggle', label: 'Emergency brake event' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Driver', key: 'brakeAt', label: 'Brake at', unit: 's', min: 0, max: 300, step: 0.1, enabledBy: 'brakeEvent',
-    note: 'Model parameters. A reacting or emergency-braking vehicle brakes with its brake deceleration until it stops.' },
+    note: 'Model parameters. A reacting or emergency-braking vehicle brakes with its brake deceleration until it stops. '
+      + 'Brake jerk 0: the full deceleration at once (a driver stamping on the pedal). Above 0: the deceleration rises '
+      + 'linearly from 0 at that rate (automated braking through a jerk-limited controller); its system delay is the '
+      + 'reaction time. Hard braking (brake lights seen, EEBL triggered) starts when the deceleration reaches the '
+      + '"hard braking from" value.' },
   { target: 'vehicle', tab: 'live', panel: 'CAM of this vehicle', key: 'sendsCam', type: 'toggle', label: 'Sends CAM', enabledBy: 'equipped' },
   { target: 'vehicle', tab: 'live', panel: 'CAM of this vehicle', key: 'camMode', type: 'choice', label: 'Mode', enabledBy: 'sendsCam',
     options: [['default', 'Scenario setting'], ['etsi', 'ETSI 6.1.3 (dynamic)'], ['fixed', 'Fixed rate']] },
@@ -138,9 +144,10 @@ const SAMPLES = 16; // gap samples per step for the collision search
 // Motion of a vehicle during one step, s in [0, dt]. Target/accel model: constant acceleration until
 // the target speed is reached (possibly inside the step), then constant speed. Speed profile: constant
 // acceleration from the speed at the start of the step to the profile speed ahead. Stopped vehicles stay.
-function motionOf(v, dt) {
+function motionOf(v, dt, t0) {
   const m = { x0: v.x, v0: v.speed, a: 0, tSat: 0, vEnd: v.speed, freezeAt: Infinity, freezeX: 0 };
   if (v.crashed) { m.v0 = 0; m.vEnd = 0; return m; }
+  if (v.braking && v.brakeJerk > 0) return brakeMotion(v.x, v.speed, t0 - v.brakeStart, v.brakeDecel, v.brakeJerk);
   if (v.profile?.length && !v.braking) {
     // dx/dt = v(x): one RK4 step gives the end position; inside the step the motion is taken with
     // constant acceleration through that end position (used by the collision search)
@@ -170,20 +177,40 @@ function posAt(m, s) {
   if (s >= m.freezeAt) return m.freezeX;
   if (m.next && s >= m.next.at) return posAt(m.next.m, s - m.next.at);
   const s1 = Math.min(s, m.tSat);
-  return m.x0 + m.v0 * s1 + 0.5 * m.a * s1 * s1 + m.vEnd * Math.max(0, s - m.tSat);
+  const jerk = m.j ? (m.j * s1 * s1 * s1) / 6 : 0;
+  return m.x0 + m.v0 * s1 + 0.5 * m.a * s1 * s1 + jerk + m.vEnd * Math.max(0, s - m.tSat);
 }
 
 function velAt(m, s) {
   if (s >= m.freezeAt) return 0;
   if (m.next && s >= m.next.at) return velAt(m.next.m, s - m.next.at);
+  if (m.j) return s < m.tSat ? m.v0 + m.a * s + 0.5 * m.j * s * s : m.vEnd;
   if (m.vAfter !== undefined && s >= m.tSat) return m.vAfter;
   return s <= m.tSat ? m.v0 + m.a * s : m.vEnd;
 }
 
-// From time s on, the vehicle brakes with deceleration `decel` until it stops.
-function brakeFrom(m, s, decel) {
+// From time s on, the vehicle brakes with deceleration `decel` until it stops; with jerk > 0 the
+// deceleration first rises linearly from 0 (see brakeMotion).
+function brakeFrom(m, s, decel, jerk = 0) {
   const v0 = velAt(m, s);
-  m.next = { at: s, m: { x0: posAt(m, s), v0, a: -decel, tSat: v0 / decel, vEnd: 0, freezeAt: Infinity, freezeX: 0 } };
+  m.next = { at: s, m: jerk > 0 ? brakeMotion(posAt(m, s), v0, 0, decel, jerk)
+    : { x0: posAt(m, s), v0, a: -decel, tSat: v0 / decel, vEnd: 0, freezeAt: Infinity, freezeX: 0 } };
+}
+
+// Jerk-limited braking from position x0 and speed v0, `tau` seconds after the brake start: the deceleration
+// is min(J·(tau + s), D). A ramp segment (jerk -J) until D is reached or the vehicle stops, then constant D.
+function brakeMotion(x0, v0, tau, D, J) {
+  const a0 = -Math.min(J * tau, D);
+  const ramp = (D + a0) / J; // time left until the full deceleration
+  const end = { freezeAt: Infinity, freezeX: 0 };
+  if (ramp <= 0) return { x0, v0, a: -D, tSat: v0 / D, vEnd: 0, ...end };
+  // v0 + a0·s - J·s²/2 = 0
+  const stop = (a0 + Math.sqrt(a0 * a0 + 2 * J * v0)) / J;
+  if (stop <= ramp) return { x0, v0, a: a0, j: -J, tSat: stop, vEnd: 0, ...end };
+  const m = { x0, v0, a: a0, j: -J, tSat: ramp, vEnd: v0 + a0 * ramp - 0.5 * J * ramp * ramp, ...end };
+  const x1 = posAt(m, ramp);
+  m.next = { at: ramp, m: { x0: x1, v0: m.vEnd, a: -D, tSat: m.vEnd / D, vEnd: 0, ...end } };
+  return m;
 }
 
 // From time s on, the vehicle stands at x (collision).
@@ -366,9 +393,20 @@ export class Simulation {
       v.brakeCause = cause === 'reacts' ? v.reactCause : 'event';
       v.targetSpeed = 0;
       v.accel = v.brakeDecel;
-      brakeFrom(m, at - t0, v.brakeDecel);
-      this.log.add(at, `V${v.id}`, `${cause}: brakes at ${v.brakeDecel} m/s²`);
-      if (mode === 'eebl' && v.equipped && v.brakeDecel >= sc.hardBrake) this.originateDenm(v, at, onRoad, motion, t0);
+      brakeFrom(m, at - t0, v.brakeDecel, v.brakeJerk);
+      this.log.add(at, `V${v.id}`, `${cause}: brakes at ${v.brakeDecel} m/s²${v.brakeJerk > 0 ? `, jerk ${v.brakeJerk} m/s³` : ''}`);
+      // hard braking from the time the deceleration reaches hardBrake (at once without a jerk limit);
+      // never if the vehicle stops before (inside the ramp: after sqrt(2 v0 / J))
+      if (v.brakeDecel >= sc.hardBrake) {
+        const rise = v.brakeJerk > 0 ? sc.hardBrake / v.brakeJerk : 0;
+        if (rise === 0 || rise < Math.sqrt((2 * velAt(m, at - t0)) / v.brakeJerk)) {
+          v.hardAt = at + rise;
+          if (mode === 'eebl' && v.equipped) {
+            if (rise === 0) this.originateDenm(v, at, onRoad, motion, t0);
+            else this.queue.push({ t: v.hardAt, type: 'trigger', v });
+          }
+        }
+      }
     }
   }
 
@@ -380,9 +418,9 @@ export class Simulation {
     for (let i = 0; i + 1 < order.length; i++) {
       const lead = order[i];
       const f = order[i + 1];
-      const visible = (lead.braking && lead.brakeDecel >= sc.hardBrake) || lead.crashed;
+      const visible = lead.hardAt !== undefined || lead.crashed;
       if (!visible || f.lightsSeen || f.braking || f.crashed) continue;
-      const from = lead.crashed && !lead.braking ? Math.max(0, (lead.crashedAt ?? t0) - t0) : Math.max(0, lead.brakeStart - t0);
+      const from = lead.crashed && lead.hardAt === undefined ? Math.max(0, (lead.crashedAt ?? t0) - t0) : Math.max(0, lead.hardAt - t0);
       if (from >= dt) continue;
       const ml = motion.get(lead);
       const mf = motion.get(f);
@@ -455,7 +493,9 @@ export class Simulation {
   }
 
   handleQueued(ev, onRoad, motion, t0) {
-    if (ev.type === 'tx') {
+    if (ev.type === 'trigger') {
+      if (!ev.v.crashed) this.originateDenm(ev.v, ev.t, onRoad, motion, t0);
+    } else if (ev.type === 'tx') {
       this.transmit(ev.v, ev.denm, ev.t, onRoad, motion, t0);
     } else if (ev.type === 'rx') {
       const u = ev.u;
@@ -526,7 +566,7 @@ export class Simulation {
     const dt = this.scenario.timeStep;
     const t0 = this.time;
     const onRoad = this.vehicles.filter((v) => !v.done);
-    const motion = new Map(onRoad.map((v) => [v, motionOf(v, dt)]));
+    const motion = new Map(onRoad.map((v) => [v, motionOf(v, dt, t0)]));
     this.applyBrakeEvents(onRoad, motion, t0, dt);
     this.findCollisions(onRoad, motion, t0, dt);
     this.generateCams(onRoad, motion, t0, dt);

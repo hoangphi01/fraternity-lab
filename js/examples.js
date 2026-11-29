@@ -72,6 +72,21 @@ export const EXAMPLES = [
     },
   },
   {
+    name: 'Automated braking (jerk-limited)',
+    description: 'Same five vehicles as the EEBL example, but automated: system delay 0.1 s (reaction time) and a jerk '
+      + 'limit of 10 m/s³ (illustrative values; enter your measured ones). Hard braking (brake lights, EEBL) starts when '
+      + 'the deceleration reaches 4 m/s², 0.4 s after the brake start.',
+    // hand: every follower starts braking 0.4 s + 0.1 s = 0.5 s after the vehicle ahead with the same braking
+    // profile, so each gap shrinks by 20 m/s × 0.5 s = 10 m: 17.1 -> 7.1 m, no collision
+    expect: { collisions: 0, minGap: 7.1, check: 'hand' },
+    scenario: {
+      roadLength: 600, timeStep: 0.05, range: 300, ...SCENARIO_DEFAULTS, mode: 'eebl',
+      vehicles: [250, 228, 206, 184, 162].map((x, i) => newVehicle({
+        id: i + 1, x, reactionTime: 0.1, brakeJerk: 10, ...(i === 0 ? { brakeEvent: true, brakeAt: 1 } : {}),
+      })),
+    },
+  },
+  {
     name: 'Coming into range',
     description: 'V2 starts 300 m behind V1 (range D = 250 m), closes in while slowing to V1’s speed, and stays in range.',
     // hand: closing speed 10 m/s falls to 0 at 0.5 m/s² -> 100 m closed, gap 295.1 - 100 = 195.1 m
