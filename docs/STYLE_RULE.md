@@ -8,67 +8,91 @@ Never hard-code a colour in CSS or canvas code. Use a variable; on the canvas re
 
 | Variable | Use | Light | Dark |
 |---|---|---|---|
-| `--bg` | page background, input fields | `#f6f7f9` | `#14171c` |
-| `--surface` | toolbar, panels, buttons | `#ffffff` | `#1c2027` |
-| `--border` | borders, separators | `#d9dde3` | `#2e343e` |
-| `--text` | main text, vehicle labels | `#1d2330` | `#e6e9ee` |
-| `--muted` | secondary text, hints, axis labels, log | `#6b7380` | `#8b93a1` |
-| `--accent` | selection, hover, focus | `#2563eb` | `#60a5fa` |
-| `--road` | road surface | `#c9ced6` | `#3a404b` |
-| `--vehicle` | vehicles (not selected) | `#3b4252` | `#c8ced8` |
-| `--link` | communication links | blue, 55 % | blue, 60 % |
-| `--range` | communication range area | blue, 8 % | blue, 10 % |
+| `--app` | gaps between areas | `#e4e6ea` | `#141518` |
+| `--header` | top bar, status bar, area headers, panel headers | `#f2f3f5` | `#222327` |
+| `--panel` | area background, timeline | `#fafbfc` | `#1b1c20` |
+| `--field` / `--field-hover` | buttons, number fields | `#e8eaee` / `#dde0e6` | `#2b2d32` / `#35383e` |
+| `--border` | area borders, separators | `#cdd1d8` | `#33353b` |
+| `--text` | main text, vehicle labels | `#1d2330` | `#e3e5e8` |
+| `--muted` | secondary text, hints, ruler, log | `#646b78` | `#8d9199` |
+| `--accent` / `--accent-soft` | UI state: active tool, toggles, focus, playhead, link markers | `#2563eb` | `#4f8cf7` |
+| `--select` | the selected object (viewport outline, outliner icon) | `#d97706` | `#f59e0b` |
+| `--danger` | recording on; later warnings and emergency braking | `#dc2626` | `#ef4444` |
+| `--viewport` | viewport background | `#eef0f3` | `#1f2125` |
+| `--grid-minor` / `--grid-major` | viewport grid | black 5 % / 11 % | white 3.5 % / 8.5 % |
+| `--road` / `--road-line` | road surface, road edges | `#c3c8d0` / `#ffffff` | `#3b3e45` / `#9da2ab` |
+| `--vehicle` / `--vehicle-nose` | vehicle body, front of the vehicle | `#2f3542` / `#8a919d` | `#d5d8de` / `#7d828c` |
+| `--link` | communication links | blue 60 % | blue 70 % |
+| `--range` / `--range-edge` | communication range area and its dashed edge | blue 8 % / 40 % | blue 10 % / 50 % |
 
-- Three theme modes, chosen with the toolbar button (shortcut `T`) and remembered in `localStorage`: **auto** (follows the system), **light**, **dark**. The choice is stored as `data-theme` on `<html>`.
+- Three theme modes, chosen with the top-bar button (shortcut `T`) and remembered in `localStorage`: **auto** (follows the system), **light**, **dark**. The choice is stored as `data-theme` on `<html>`.
 - Every new variable is defined in all three places: `:root` (light), the `prefers-color-scheme: dark` block for auto, and `:root[data-theme="dark"]`.
-- Red (`#dc2626`) is reserved for "recording" and, later, for warnings and emergency braking. Do not use it for decoration.
+- Blue means "UI state", orange means "this object is selected", red means "recording / danger". Do not mix them.
 - Colour never carries meaning alone: add a label, an icon or a log line.
 
 ## 2. Typography
 
-- UI: `system-ui`, 14 px, line height 1.4.
-- Panel headings: 13 px, weight 600, with an icon in front.
-- Log and code: `ui-monospace, Menlo, monospace`, 12 px.
-- Canvas labels: 11 px `system-ui`, centred.
-- Numbers that change (time, counters) use `font-variant-numeric: tabular-nums`.
+- UI: `system-ui`, 12 px, line height 1.4. Status bar and hints: 11 px.
+- Area and panel titles: weight 600, with an icon in front.
+- Log: `ui-monospace, Menlo, monospace`, 11 px.
+- Canvas labels: 11 px; ruler and grid labels: 10 px.
+- Numbers that change (time, counters, field values) use `font-variant-numeric: tabular-nums`.
 
-## 3. Layout and spacing
+## 3. Layout: areas
 
-- Grid: toolbar on top, canvas left, settings panel right (260 px), log at the bottom (200 px).
-- Below 720 px width: panels stack in one column, canvas 260 px high.
-- Spacing steps: 4, 6, 8, 12, 16 px. Do not invent other values.
-- Corner radius: 6 px for controls, 3 px for vehicles on the canvas.
+The screen is split into areas, each with its own 28 px header (title left, area tools right):
+
+| Area | Content |
+|---|---|
+| Top bar (30 px) | app name, theme |
+| Tools (left, 38 px) | select, add vehicle, remove, frame all |
+| Viewport (centre) | the road, overlays toggles in the header |
+| Outliner (right, top) | tree of scene objects |
+| Properties (right, bottom) | vertical tabs, collapsible panels, generated from `PARAMS` |
+| Bottom | run controls, Timeline / Log tabs, log tools |
+| Status bar (22 px) | shortcuts, mode, counts, version |
+
+- Areas have a 1 px border, radius 6 px and a 2 px gap; splitters (4 px) between them are draggable and the sizes are remembered.
+- Below 720 px width the areas stack in one column and splitters are hidden.
+- Spacing steps: 2, 4, 6, 8, 12 px. Do not invent other values.
 
 ## 4. Controls
 
-- Buttons and selects: 32 px high, 1 px `--border`, radius 6 px; hover shows `--accent` border.
-- Toolbar buttons are grouped by job (run, vehicles, log), groups separated by a left border.
+- Buttons and selects: 24 px high, radius 4 px, `--field` background, no border; hover `--field-hover`.
+- Icon buttons: 26 × 24 px, transparent; active or "on" state uses `--accent-soft` and `--accent`.
+- **Number fields** (`js/ui/numfield.js`): 22 px high, label left, value and unit right; drag sideways to change (4 px per step), click to type, ‹ › on hover, arrow keys when focused. Values are clamped to min/max, rounded to the step and always shown with a dot.
 - Every button has a `title` with its name and shortcut, for example `Play / Pause (Space)`.
-- Disabled controls use opacity 0.45 and a not-allowed cursor; disable instead of hiding.
-- Inputs: number inputs with `min`, `max`, `step`; the value is clamped in code as well.
+- Disabled controls use opacity 0.4–0.5 and a not-allowed cursor; disable instead of hiding.
 
 ## 5. Icons
 
-- Lucide only, version pinned in `index.html`; 18 px, `vertical-align: middle`.
+- Lucide only, version pinned in `index.html`; 16 px (14 px in outliner rows and panel headers).
 - One icon per meaning across the whole project:
 
 | Meaning | Icon |
 |---|---|
 | play / pause / step / reset | `play`, `pause`, `step-forward`, `rotate-ccw` |
+| select tool / add / remove / frame all | `mouse-pointer-2`, `plus`, `trash-2`, `scan` |
 | vehicle | `car` |
-| add / remove | `plus`, `trash-2` |
-| settings | `settings` |
-| log, record, export, clear | `scroll-text`, `circle-dot` (on) / `circle` (off), `download`, `eraser` |
+| scenario / channel | `settings-2`, `radio` |
+| road / group of objects | `route`, `folder` |
+| viewport / properties | `box`, `sliders-horizontal` |
+| overlays: grid / links / range / labels | `grid-3x3`, `spline`, `radar`, `tag` |
+| timeline / log | `clock`, `scroll-text` |
+| record, export, clear | `circle-dot` (on) / `circle` (off), `download`, `eraser` |
+| panel open | `chevron-down` (rotated when closed) |
 | app | `radio-tower` |
 | theme auto / light / dark | `sun-moon`, `sun`, `moon` |
 
-## 6. Canvas drawing
+## 6. Viewport drawing
 
-- Road runs left to right; x grows in the driving direction.
-- Vehicle position `x` is the front bumper; the vehicle is drawn behind it.
-- Bands from top to bottom: links (arcs) above the road, road, vehicle labels, distance ticks and labels. Each kind of label keeps its own band so labels never overlap.
-- Minimum sizes so small objects stay visible: vehicle 10 × 8 px, lane 24 px.
-- The selected object uses `--accent`; nothing else does.
+- Top view. World x runs along the road in the driving direction, y to the left; the camera maps metres to pixels (`js/camera.js`).
+- Vehicle position `x` is the front bumper; the body is drawn behind it, the front part in `--vehicle-nose`.
+- Positions along the road are always to scale. When zoomed out, the lane (min 28 px) and vehicles (min 16 × 10 px) are drawn wider than to scale; the overlay text then says "widths not to scale".
+- Grid: minor lines at least 12 px apart (1, 2, 5, 10, … m), major lines every 5 minor; distance labels on major lines at the bottom edge.
+- Links are arcs above the vehicles; the range of the selected vehicle is a translucent band with a dashed edge.
+- The selected vehicle has a 2 px `--select` outline; a hovered vehicle a 1 px `--muted` outline.
+- Overlay text top-left in `--muted`: view, grid step, selected vehicle position.
 
 ## 7. Code
 
@@ -81,6 +105,7 @@ Never hard-code a colour in CSS or canvas code. Use a variable; on the canvas re
 
 ## 8. Text
 
-- UI text in English, sentence case: "Start position (m)", not "Start Position (M)".
-- Units in brackets after the label.
+- UI text in English, sentence case: "Start position", not "Start Position".
+- Units after the value in number fields (`80 m`), in brackets elsewhere.
+- Counts use the right plural: `1 link`, `2 links`.
 - Vehicle names `V1`, `V2`, …

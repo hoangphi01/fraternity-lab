@@ -7,6 +7,18 @@ export const VEHICLE_DEFAULTS = {
   speed: 20,   // m/s
 };
 
+// Editable parameters, used to generate the Properties editor.
+// target: which object holds the value; tab and panel: where it is shown.
+// max: a number, or the name of a scenario key that bounds it.
+export const PARAMS = [
+  { target: 'scenario', tab: 'scenario', panel: 'Road', key: 'roadLength', label: 'Length', unit: 'm', min: 100, max: 5000, step: 10 },
+  { target: 'scenario', tab: 'scenario', panel: 'Time', key: 'timeStep', label: 'Time step', unit: 's', min: 0.01, max: 1, step: 0.01 },
+  { target: 'scenario', tab: 'channel', panel: 'Range model', key: 'range', label: 'Range D', unit: 'm', min: 10, max: 2000, step: 10,
+    note: 'Model parameter: vehicles closer than D can communicate. No loss or delay yet.' },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'x', label: 'Start position', unit: 'm', min: 0, max: 'roadLength', step: 1 },
+  { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'speed', label: 'Speed', unit: 'm/s', min: 0, max: 70, step: 0.5 },
+];
+
 export function defaultScenario() {
   return {
     roadLength: 500, // m

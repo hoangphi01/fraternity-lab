@@ -7,6 +7,8 @@
 | Simulation behaviour (motion, protocol rules) | the core or a block, see [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Something drawn on the canvas | `js/render.js` or the block's `draw()` |
 | A button, input or shortcut | `index.html` + `js/main.js` |
+| An editable parameter | `PARAMS` in `js/sim.js` (the Properties editor is generated from it) |
+| A new editor or area | `js/ui/<name>.js` + an area in `index.html` |
 | A colour or spacing | CSS variables in `css/style.css` (both themes), following `docs/STYLE_RULE.md` |
 | A test | `test/<name>.test.mjs` |
 | A product decision or milestone | `docs/PRD.md` |
@@ -20,7 +22,7 @@
 2. Write a test for the core behaviour in `test/`, run it, see it fail.
 3. Implement it in one block. Keep the rules of ARCHITECTURE.md.
 4. Run all tests: `for f in test/*.test.mjs; do node "$f"; done`.
-5. Serve the folder (`python3 -m http.server 8000`) and check it in a browser, light and dark theme, and at phone width.
+5. Serve the folder (`python3 -m http.server 8000`) and check it in a browser, light and dark theme, and at phone width. Screenshots from a headless engine (Playwright with WebKit or Chromium) help to check every state.
 6. Update README (features), PRD (milestone status) and LESSONS if you learned something.
 
 ## 3. Citing sources
@@ -43,9 +45,30 @@
 
 ## 6. Commits
 
-- One logical change per commit.
-- Message: imperative, ≤ 72 characters in the first line, for example `Add CAM generation block`.
-- Run the tests before committing.
+Messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```
+<type>(<optional scope>): <description>
+
+<optional body: what and why>
+```
+
+| Type | Use for |
+|---|---|
+| `feat` | a new feature for the user (toolbar button, protocol block) |
+| `fix` | a bug fix |
+| `docs` | documentation only |
+| `style` | formatting, no change in behaviour |
+| `refactor` | code change that neither fixes a bug nor adds a feature |
+| `test` | adding or changing tests |
+| `perf` | performance improvement |
+| `chore` | maintenance (config, tooling) |
+
+- Scope is the block or area: `sim`, `render`, `log`, `ui`, `cam`, `denm`, `docs`.
+- Description: imperative, lower case, no final period, ≤ 72 characters for the whole first line. Example: `feat(ui): add theme toggle (auto, light, dark)`.
+- Breaking change: `!` after the type (`feat(sim)!: ...`) and a `BREAKING CHANGE:` line in the body.
+- One logical change per commit; run the tests before committing.
+- No co-author or tool attribution lines.
 
 ## 7. Publishing (GitHub Pages)
 

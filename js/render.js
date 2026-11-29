@@ -1,100 +1,179 @@
-// Draws the simulation state on a canvas. Reads state, never changes it.
+// Draws the simulation state in the viewport. Reads state, never changes it.
+import { toScreen, toWorld, gridStep } from './camera.js';
 
-const MARGIN = 40; // px left and right of the road
+const LANE_WIDTH = 3.5; // m, model parameter (one lane)
+// Minimum on-screen sizes: when zoomed out, the lane and vehicles are drawn wider than to scale
+// so they stay visible (schematic view); positions along the road stay to scale.
+const MIN_LANE_PX = 28;
+const MIN_VEHICLE_LEN_PX = 16;
+const MIN_VEHICLE_WID_PX = 10;
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
-  let width = 0;
-  let height = 0;
+  let w = 0;
+  let h = 0;
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    width = rect.width;
-    height = rect.height;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    const r = canvas.getBoundingClientRect();
+    w = r.width;
+    h = r.height;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function scale(sim) {
-    return (width - 2 * MARGIN) / sim.scenario.roadLength; // px per m
-  }
+  const css = (name) => getComputedStyle(canvas).getPropertyValue(name).trim();
+  const S = (view, x, y) => toScreen(view, w, h, x, y);
 
-  function color(name) {
-    return getComputedStyle(canvas).getPropertyValue(name).trim();
-  }
-
-  function draw(sim, selectedId) {
-    const s = scale(sim);
-    const roadY = height / 2;
-    const laneH = Math.max(24, 3.5 * s); // one lane, 3.5 m wide (at least 24 px)
-
-    ctx.clearRect(0, 0, width, height);
-
-    // road
-    ctx.fillStyle = color('--road');
-    ctx.fillRect(MARGIN, roadY - laneH / 2, width - 2 * MARGIN, laneH);
-
-    // distance ticks every 50 m
-    ctx.fillStyle = color('--muted');
-    ctx.font = '11px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    for (let m = 0; m <= sim.scenario.roadLength; m += 50) {
-      const x = MARGIN + m * s;
-      ctx.fillRect(x, roadY + laneH / 2 + 22, 1, 6);
-      ctx.fillText(`${m} m`, x, roadY + laneH / 2 + 42);
-    }
-
-    // communication range of the selected vehicle
-    const sel = sim.vehicles.find((v) => v.id === selectedId);
-    if (sel) {
-      ctx.fillStyle = color('--range');
-      const x0 = MARGIN + Math.max(0, sel.x - sim.scenario.range) * s;
-      const x1 = MARGIN + Math.min(sim.scenario.roadLength, sel.x + sim.scenario.range) * s;
-      ctx.fillRect(x0, roadY - laneH / 2 - 14, x1 - x0, laneH + 28);
-    }
-
-    // links between vehicles in range (arcs above the road)
-    const byId = new Map(sim.vehicles.map((v) => [v.id, v]));
-    ctx.strokeStyle = color('--link');
-    ctx.lineWidth = 1.5;
-    for (const l of sim.links) {
-      const [a, b] = l.split('-').map(Number);
-      const xa = MARGIN + byId.get(a).x * s;
-      const xb = MARGIN + byId.get(b).x * s;
+  function drawGrid(view, c) {
+    const minor = gridStep(view.ppm);
+    const major = minor * 5;
+    const [x0, y1] = toWorld(view, w, h, 0, 0);
+    const [x1, y0] = toWorld(view, w, h, w, h);
+    for (const [step, color] of [[minor, c.gridMinor], [major, c.gridMajor]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(xa, roadY - laneH / 2 - 16);
-      ctx.quadraticCurveTo((xa + xb) / 2, roadY - laneH / 2 - 16 - Math.min(80, Math.abs(xb - xa) / 3), xb, roadY - laneH / 2 - 16);
+      for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) {
+        const sx = Math.round(S(view, x, 0)[0]) + 0.5;
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, h);
+      }
+      for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) {
+        const sy = Math.round(S(view, 0, y)[1]) + 0.5;
+        ctx.moveTo(0, sy);
+        ctx.lineTo(w, sy);
+      }
       ctx.stroke();
     }
-
-    // vehicles (x = front bumper position)
-    for (const v of sim.vehicles) {
-      const w = Math.max(10, v.length * s);
-      const h = Math.min(laneH - 6, Math.max(8, v.width * s));
-      const x = MARGIN + v.x * s - w;
-      const y = roadY - h / 2;
-      ctx.fillStyle = v.id === selectedId ? color('--accent') : color('--vehicle');
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, 3);
-      ctx.fill();
-      ctx.fillStyle = color('--text');
-      ctx.fillText(`V${v.id}`, x + w / 2, y + h + 14);
+    // distance labels on major lines, along the bottom edge
+    ctx.fillStyle = c.muted;
+    ctx.font = '10px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    for (let x = Math.ceil(x0 / major) * major; x <= x1; x += major) {
+      ctx.fillText(`${x} m`, S(view, x, 0)[0] + 3, h - 6);
     }
   }
 
-  // Vehicle id under a click, or null.
-  function hit(sim, px, py) {
-    const s = scale(sim);
-    const roadY = height / 2;
+  // Half the lane height on screen (px).
+  const laneHalf = (view) => Math.max(LANE_WIDTH * view.ppm, MIN_LANE_PX) / 2;
+
+  function drawRoad(view, sim, c) {
+    const L = sim.scenario.roadLength;
+    const [ax, cy] = S(view, 0, 0);
+    const [bx] = S(view, L, 0);
+    const ay = cy - laneHalf(view);
+    const by = cy + laneHalf(view);
+    ctx.fillStyle = c.road;
+    ctx.fillRect(ax, ay, bx - ax, Math.max(2, by - ay));
+    ctx.strokeStyle = c.roadLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(ax, Math.round(ay) + 0.5);
+    ctx.lineTo(bx, Math.round(ay) + 0.5);
+    ctx.moveTo(ax, Math.round(by) - 0.5);
+    ctx.lineTo(bx, Math.round(by) - 0.5);
+    ctx.stroke();
+  }
+
+  // Vehicle rectangle in screen space; very small vehicles get a minimum size.
+  // The front bumper stays at its true position; the body extends backwards.
+  function vehicleRect(view, v) {
+    const [x1, cy] = S(view, v.x, 0);
+    const len = Math.max(v.length * view.ppm, MIN_VEHICLE_LEN_PX);
+    const wid = Math.max(v.width * view.ppm, MIN_VEHICLE_WID_PX);
+    return { x0: x1 - len, y0: cy - wid / 2, x1, y1: cy + wid / 2 };
+  }
+
+  function draw(sim, view, { selectedId, overlays, hoverId }) {
+    const c = {
+      bg: css('--viewport'), gridMinor: css('--grid-minor'), gridMajor: css('--grid-major'),
+      road: css('--road'), roadLine: css('--road-line'), vehicle: css('--vehicle'), nose: css('--vehicle-nose'),
+      select: css('--select'), link: css('--link'), range: css('--range'), rangeEdge: css('--range-edge'),
+      text: css('--text'), muted: css('--muted'),
+    };
+    ctx.fillStyle = c.bg;
+    ctx.fillRect(0, 0, w, h);
+    if (overlays.grid) drawGrid(view, c);
+    drawRoad(view, sim, c);
+
+    const sel = sim.vehicles.find((v) => v.id === selectedId);
+    if (sel && overlays.range) {
+      const D = sim.scenario.range;
+      const [ax, cy] = S(view, sel.x - sel.length / 2 - D, 0);
+      const [bx] = S(view, sel.x - sel.length / 2 + D, 0);
+      const ay = cy - laneHalf(view) - 14;
+      const by = cy + laneHalf(view) + 14;
+      ctx.fillStyle = c.range;
+      ctx.fillRect(ax, ay, bx - ax, by - ay);
+      ctx.strokeStyle = c.rangeEdge;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(ax + 0.5, ay + 0.5, bx - ax - 1, by - ay - 1);
+      ctx.setLineDash([]);
+    }
+
+    if (overlays.links) {
+      const byId = new Map(sim.vehicles.map((v) => [v.id, v]));
+      ctx.strokeStyle = c.link;
+      ctx.lineWidth = 1.5;
+      for (const l of sim.links) {
+        const [a, b] = l.split('-').map((n) => byId.get(Number(n)));
+        const ra = vehicleRect(view, a);
+        const rb = vehicleRect(view, b);
+        const xa = (ra.x0 + ra.x1) / 2;
+        const xb = (rb.x0 + rb.x1) / 2;
+        const y = Math.min(ra.y0, rb.y0) - 4;
+        ctx.beginPath();
+        ctx.moveTo(xa, y);
+        ctx.quadraticCurveTo((xa + xb) / 2, y - Math.min(90, Math.abs(xb - xa) / 3 + 8), xb, y);
+        ctx.stroke();
+      }
+    }
+
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
     for (const v of sim.vehicles) {
-      const w = Math.max(10, v.length * s);
-      const x = MARGIN + v.x * s - w;
-      if (px >= x - 4 && px <= x + w + 4 && Math.abs(py - roadY) <= 24) return v.id;
+      const r = vehicleRect(view, v);
+      const isSel = v.id === selectedId;
+      ctx.fillStyle = c.vehicle;
+      ctx.beginPath();
+      ctx.roundRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, Math.min(4, (r.y1 - r.y0) / 3));
+      ctx.fill();
+      // front of the vehicle (driving direction +x)
+      const nose = Math.min((r.x1 - r.x0) * 0.25, 10);
+      ctx.fillStyle = c.nose;
+      ctx.fillRect(r.x1 - nose, r.y0 + 1, Math.max(1, nose - 1), r.y1 - r.y0 - 2);
+      if (isSel || v.id === hoverId) {
+        ctx.strokeStyle = isSel ? c.select : c.muted;
+        ctx.lineWidth = isSel ? 2 : 1;
+        ctx.beginPath();
+        ctx.roundRect(r.x0 - 2, r.y0 - 2, r.x1 - r.x0 + 4, r.y1 - r.y0 + 4, 5);
+        ctx.stroke();
+      }
+      if (overlays.labels) {
+        ctx.fillStyle = isSel ? c.select : c.text;
+        ctx.fillText(isSel ? `V${v.id} · ${v.speed} m/s` : `V${v.id}`, (r.x0 + r.x1) / 2, r.y1 + 14);
+      }
+    }
+
+    // overlay text, top-left
+    ctx.textAlign = 'left';
+    ctx.fillStyle = c.muted;
+    ctx.font = '11px system-ui, sans-serif';
+    const schematic = LANE_WIDTH * view.ppm < MIN_LANE_PX;
+    ctx.fillText(`Top view · ${gridStep(view.ppm)} m grid${schematic ? ' · widths not to scale' : ''}`, 10, 18);
+    if (sel) ctx.fillText(`V${sel.id}  x = ${sel.x.toFixed(1)} m`, 10, 34);
+  }
+
+  function hit(sim, view, sx, sy) {
+    for (const v of [...sim.vehicles].reverse()) {
+      const r = vehicleRect(view, v);
+      if (sx >= r.x0 - 4 && sx <= r.x1 + 4 && sy >= r.y0 - 6 && sy <= r.y1 + 6) return v.id;
     }
     return null;
   }
 
-  return { resize, draw, hit };
+  return { resize, draw, hit, size: () => [w, h] };
 }

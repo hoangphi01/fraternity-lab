@@ -11,62 +11,87 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
-  <header class="toolbar">
+  <header id="topbar">
     <span class="brand"><i data-lucide="radio-tower"></i> V2X Lab</span>
-
-    <div class="group">
-      <button id="btn-play" title="Play / Pause (Space)"><i data-lucide="play"></i></button>
-      <button id="btn-step" title="Step (→)"><i data-lucide="step-forward"></i></button>
-      <button id="btn-reset" title="Reset to setup (R)"><i data-lucide="rotate-ccw"></i></button>
-      <select id="sel-speed" title="Playback speed">
-        <option value="0.25">0.25×</option>
-        <option value="0.5">0.5×</option>
-        <option value="1" selected>1×</option>
-        <option value="2">2×</option>
-        <option value="4">4×</option>
-      </select>
-    </div>
-
-    <div class="group">
-      <button id="btn-add" title="Add vehicle"><i data-lucide="plus"></i><i data-lucide="car"></i></button>
-      <button id="btn-remove" title="Remove selected vehicle"><i data-lucide="trash-2"></i></button>
-    </div>
-
-    <div class="group">
-      <button id="btn-record" title="Log recording on/off" class="on"><i data-lucide="circle-dot"></i></button>
-      <button id="btn-export" title="Export log as .txt"><i data-lucide="download"></i></button>
-      <button id="btn-clear" title="Clear log"><i data-lucide="eraser"></i></button>
-    </div>
-
-    <span id="status" class="status"></span>
-    <button id="btn-theme" title="Theme: auto / light / dark"><i data-lucide="sun-moon"></i></button>
+    <span class="spacer"></span>
+    <button id="btn-theme" class="icon-btn" title="Theme (T)"><i data-lucide="sun-moon"></i></button>
   </header>
 
-  <main>
-    <section class="stage">
-      <canvas id="canvas"></canvas>
+  <div id="workspace">
+    <nav id="tools" class="area" aria-label="Tools">
+      <button class="icon-btn active" title="Select and move (drag a vehicle in setup)"><i data-lucide="mouse-pointer-2"></i></button>
+      <button id="btn-add" class="icon-btn" title="Add vehicle (A)"><i data-lucide="plus"></i></button>
+      <button id="btn-remove" class="icon-btn" title="Remove selected vehicle (Delete)"><i data-lucide="trash-2"></i></button>
+      <span class="sep"></span>
+      <button id="btn-frame" class="icon-btn" title="Frame all (Home)"><i data-lucide="scan"></i></button>
+    </nav>
+
+    <section id="viewport-area" class="area">
+      <header class="area-head">
+        <span class="area-title"><i data-lucide="box"></i> Viewport</span>
+        <span class="spacer"></span>
+        <span class="toggles" aria-label="Overlays">
+          <button class="icon-btn on" data-overlay="grid" title="Grid"><i data-lucide="grid-3x3"></i></button>
+          <button class="icon-btn on" data-overlay="links" title="Links"><i data-lucide="spline"></i></button>
+          <button class="icon-btn on" data-overlay="range" title="Range of the selected vehicle"><i data-lucide="radar"></i></button>
+          <button class="icon-btn on" data-overlay="labels" title="Labels"><i data-lucide="tag"></i></button>
+        </span>
+      </header>
+      <canvas id="viewport"></canvas>
     </section>
 
-    <aside class="panel">
-      <h2><i data-lucide="settings"></i> Scenario</h2>
-      <label>Road length (m) <input id="in-road" type="number" min="100" max="5000" step="50"></label>
-      <label>Communication range D (m) <input id="in-range" type="number" min="10" max="2000" step="10"></label>
-      <label>Time step (s) <input id="in-dt" type="number" min="0.01" max="1" step="0.01"></label>
+    <div class="splitter v" data-target="right" data-dim="width" data-from="end"></div>
 
-      <h2><i data-lucide="car"></i> Vehicle <span id="sel-name">—</span></h2>
-      <p id="sel-hint" class="hint">Click a vehicle on the road to edit it.</p>
-      <div id="vehicle-form" hidden>
-        <label>Start position (m) <input id="in-x" type="number" min="0" step="1"></label>
-        <label>Speed (m/s) <input id="in-v" type="number" min="0" max="70" step="0.5"></label>
-      </div>
-      <p class="hint">Parameters are editable in setup. Press Reset to change them after a run.</p>
-    </aside>
-  </main>
+    <div id="right">
+      <section id="outliner-area" class="area">
+        <header class="area-head"><span class="area-title"><i data-lucide="folder"></i> Outliner</span></header>
+        <div id="outliner" class="scroll"></div>
+      </section>
+      <div class="splitter h" data-target="outliner-area" data-dim="height" data-from="start"></div>
+      <section id="properties-area" class="area">
+        <header class="area-head"><span class="area-title"><i data-lucide="sliders-horizontal"></i> Properties</span></header>
+        <div id="properties"></div>
+      </section>
+    </div>
+  </div>
 
-  <section class="log">
-    <h2><i data-lucide="scroll-text"></i> Log</h2>
-    <pre id="log"></pre>
+  <div class="splitter h" data-target="bottom" data-dim="height" data-from="end"></div>
+
+  <section id="bottom" class="area">
+    <header class="area-head">
+      <span class="group">
+        <button id="btn-reset" class="icon-btn" title="Reset to setup (R)"><i data-lucide="rotate-ccw"></i></button>
+        <button id="btn-play" class="icon-btn" title="Play / Pause (Space)"><i data-lucide="play"></i></button>
+        <button id="btn-step" class="icon-btn" title="Step (→)"><i data-lucide="step-forward"></i></button>
+        <select id="sel-speed" title="Playback speed">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+        <span id="time" class="readout">t = 0.00 s</span>
+      </span>
+      <span class="tabs" role="tablist">
+        <button class="tab active" data-view="timeline"><i data-lucide="clock"></i> Timeline</button>
+        <button class="tab" data-view="log"><i data-lucide="scroll-text"></i> Log</button>
+      </span>
+      <span class="spacer"></span>
+      <span class="group">
+        <button id="btn-record" class="icon-btn rec" title="Log recording on/off"><i data-lucide="circle-dot"></i></button>
+        <button id="btn-export" class="icon-btn" title="Export log as .txt"><i data-lucide="download"></i></button>
+        <button id="btn-clear" class="icon-btn" title="Clear log"><i data-lucide="eraser"></i></button>
+      </span>
+    </header>
+    <canvas id="timeline"></canvas>
+    <pre id="log" class="scroll" hidden></pre>
   </section>
+
+  <footer id="statusbar">
+    <span>Space Play · → Step · R Reset · Drag vehicle to move · Wheel zoom · Drag empty to pan · Home Frame all · T Theme</span>
+    <span class="spacer"></span>
+    <span id="status"></span>
+  </footer>
 
   <script type="module" src="js/main.js"></script>
 </body>

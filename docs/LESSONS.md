@@ -2,6 +2,26 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: to scale is not always readable
+- **What:** with the whole 500 m road in view, a 3.5 m lane and 4.9 m cars were only a few pixels.
+- **Rule:** keep positions along the road to scale, give the lane and vehicles a minimum on-screen size, and say so in the overlay ("widths not to scale").
+
+## 2026-11-29: `input type=number` follows the locale
+- **What:** the time step showed `0,05` on a system with a comma decimal separator.
+- **Rule:** our own number field formats with a dot and accepts both `.` and `,` when typing.
+
+## 2026-11-29: do not rebuild the DOM every frame
+- **What:** rebuilding the Properties panel on every animation frame would break dragging a field and waste work.
+- **Rule:** editors rebuild only when their structure changes; canvases redraw every frame.
+
+## 2026-11-29: keyboard shortcuts and focus
+- **What:** after editing a number field, Space did not start the run, because all keys were ignored while a field had focus.
+- **Rule:** ignore global shortcuts only while the user is typing (`input`, `select`); widgets stop the keys they use themselves.
+
+## 2026-11-29: look at the page, not only at the tests
+- **What:** unit tests passed, but the first layout was hard to read.
+- **Rule:** after UI changes, take screenshots in a real engine (for example Playwright with WebKit) in light, dark and phone width, and look at them.
+
 ## 2026-11-29: ES modules need HTTP
 - **What:** opening `index.html` directly from disk does not load `js/main.js`.
 - **Why:** browsers block ES module imports from `file://` URLs.

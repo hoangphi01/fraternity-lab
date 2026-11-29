@@ -30,6 +30,12 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - Range model: vehicles within distance D are linked.
 - Event log with timestamps, `.txt` export.
 
+### Milestone 0.5: editor interface (done)
+- Areas with their own headers, resizable: tools, viewport, outliner, properties, timeline / log, status bar.
+- Viewport with grid, zoom, pan, frame all, overlay toggles; drag vehicles along the road in setup.
+- Properties generated from a parameter schema; drag / type / step number fields.
+- Timeline with playhead and event markers.
+
 ### Milestone 1: CAM generation
 - Show each CAM transmission as a pulse.
 - CAM generation rules of ETSI EN 302 637-2 v1.4.1, clause 6.1.3: generation interval between T_GenCamMin = 100 ms and T_GenCamMax = 1 000 ms; a new CAM when heading changes more than 4°, position more than 4 m, or speed more than 0.5 m/s since the last CAM; the N_GenCam rule.
@@ -47,6 +53,9 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - UPER encoding of a CAM, field by field and bit by bit, from real encoder output.
 - Replay of recorded runs (ROS bag, pcap).
 - Packet loss and latency in the channel model.
+- Seek on the timeline (replay the deterministic run up to a time).
+- Free 2D placement: several lanes, lane changes, vehicles placed anywhere on the plane (needs a 2D core).
+- A 3D view.
 
 ### Non-goals
 - Running a real autonomous driving stack or a real protocol stack in the browser.
@@ -61,7 +70,9 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F2 | Play, Pause and Step work at any point of a run; playback speed is adjustable. |
 | F3 | Vehicles can be added and removed (up to 50). |
 | F4 | Every event is logged with wall-clock time and simulation time; the log can be exported as `.txt`. |
-| F5 | Selecting a vehicle shows its settings and its communication range. |
+| F5 | Selecting a vehicle (viewport or outliner) shows its settings and its communication range. |
+| F6 | In setup, vehicles can be placed by dragging them in the viewport. |
+| F7 | The viewport can be zoomed, panned and framed; areas can be resized. |
 | N1 | Works in current desktop browsers; usable on a phone-sized screen. |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |
 | N3 | Identical parameters give identical runs (deterministic). |
