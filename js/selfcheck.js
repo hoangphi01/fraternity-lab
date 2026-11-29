@@ -61,6 +61,15 @@ export const CASES = [
     },
   },
   {
+    name: 'Speed profile does not depend on the time step',
+    formula: 'first collision of the "Speed profile" example: same time at dt 0.2 and 0.01 s',
+    expected: 0, tolerance: 1e-3, unit: 's difference',
+    run: () => {
+      const sc = (dt) => road(dt, [{ ...veh(1, 60, 15), profile: [{ s: 150, v: 25 }, { s: 300, v: 5 }, { s: 420, v: 20 }] }, veh(2, 20, 18)]);
+      return Math.abs(run(sc(0.2)).collisions[0].t - run(sc(0.01)).collisions[0].t);
+    },
+  },
+  {
     name: 'Deterministic',
     formula: 'the same scenario twice gives the same history',
     expected: 1, tolerance: 0, unit: '',

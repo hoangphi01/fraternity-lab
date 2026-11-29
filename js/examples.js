@@ -6,13 +6,15 @@ export const EXAMPLES = [
   {
     name: 'Rear-end collision',
     description: 'V2 speeds up from 20 to 30 m/s and reaches V1, which keeps 20 m/s.',
-    expect: 'collision',
+    // hand: gap 35.1 m; 25 m closed while V2 speeds up (5 s), 10.1 m at 10 m/s -> 6.01 s
+    expect: { collisions: 1, firstCollisionAt: 6.01, check: 'hand' },
     scenario: defaultScenario(),
   },
   {
     name: 'Safe following',
     description: 'Two vehicles at the same speed keep their gap to the end of the road.',
-    expect: 'no-collision',
+    // hand: equal speeds, gap 120 - 4.9 - 80 = 35.1 m
+    expect: { collisions: 0, minGap: 35.1, check: 'hand' },
     scenario: {
       roadLength: 500, timeStep: 0.05, range: 300,
       vehicles: [
@@ -24,7 +26,8 @@ export const EXAMPLES = [
   {
     name: 'Lead vehicle brakes (5 vehicles)',
     description: 'V1 brakes hard to a stop (6 m/s²); the followers keep 20 m/s with 30 m spacing and do not react.',
-    expect: 'collision',
+    // hand: gap 25.1 m closes as 3 t² while V1 brakes -> first collision at sqrt(25.1 / 3) = 2.8925 s
+    expect: { collisions: 4, firstCollisionAt: 2.8925, check: 'hand' },
     scenario: {
       roadLength: 500, timeStep: 0.05, range: 300,
       vehicles: [
@@ -39,7 +42,8 @@ export const EXAMPLES = [
   {
     name: 'Speed profile (waypoints)',
     description: 'V1 follows a speed profile: 15 m/s at the start, 25 m/s at 150 m, 5 m/s at 300 m, 20 m/s at 420 m. V2 drives 18 m/s behind and catches up while V1 slows down.',
-    expect: 'collision',
+    // regression value computed by the tool (no closed form); the same to 0.1 ms for dt from 0.2 to 0.002 s
+    expect: { collisions: 1, firstCollisionAt: 14.6097, check: 'regression' },
     scenario: {
       roadLength: 500, timeStep: 0.05, range: 300,
       vehicles: [
@@ -51,7 +55,8 @@ export const EXAMPLES = [
   {
     name: 'Coming into range',
     description: 'V2 starts 300 m behind V1 (range D = 250 m), closes in while slowing to V1’s speed, and stays in range.',
-    expect: 'no-collision',
+    // hand: closing speed 10 m/s falls to 0 at 0.5 m/s² -> 100 m closed, gap 295.1 - 100 = 195.1 m
+    expect: { collisions: 0, minGap: 195.1, check: 'hand' },
     scenario: {
       roadLength: 1000, timeStep: 0.05, range: 250,
       vehicles: [

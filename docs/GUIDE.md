@@ -38,7 +38,7 @@
 
 ## 4. Icons and libraries
 
-- Icons: Lucide, version pinned in `index.html`. Use `<i data-lucide="name"></i>` and call `lucide.createIcons()` after inserting new icons. Check that the icon name exists in the pinned version.
+- Icons: Lucide 0.460.0 from `vendor/lucide/` (no CDN, so the tool works offline). Use `<i data-lucide="name"></i>` and call `lucide.createIcons()` after inserting new icons. Check that the icon name exists in the pinned version.
 - Any external script is pinned to an exact version. Prefer no new libraries.
 
 ## 5. Writing docs
@@ -75,12 +75,21 @@ Messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1
 - One logical change per commit; run the tests before committing.
 - No co-author or tool attribution lines.
 
-## 7. Versions and stamps
+## 7. Demo checklist
+
+Before showing the tool (meeting, integration day):
+1. Open the published page; the status bar shows **Self-check N/N** (not red).
+2. Load each example; the results match the `expect` values in `js/examples.js`.
+3. Open a share link made for the demo on a second machine; no version warning.
+4. Works offline: everything is served from the repository (no CDN); test once with the network off.
+5. Use a desktop browser; phones show the "desktop only" notice.
+
+## 8. Versions and stamps
 
 - `TOOL_VERSION` in `js/version.js` follows `major.minor.patch`. Raise **minor** when a model or a metric changes (results may differ), **patch** for fixes that do not change results, **major** for breaking file or link formats.
 - Every result carries a stamp: `V2X Lab <version> · scenario <id> · dt <s> · <local time>` (Results, CSV, sweep CSV, log). The scenario id is a hash of the scenario with sorted keys.
 - Links and `.json` files store the version that made them; opening a link from another major.minor shows a warning.
 
-## 8. Publishing (GitHub Pages)
+## 9. Publishing (GitHub Pages)
 
 The site is served from the `main` branch root. `.nojekyll` disables Jekyll processing, so files are served as they are.

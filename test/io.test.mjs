@@ -5,6 +5,7 @@ const io = await import(base + 'scenario-io.js');
 const { EXAMPLES } = await import(base + 'examples.js');
 const { defaultScenario, Simulation } = await import(base + 'sim.js');
 const { EventLog } = await import(base + 'log.js');
+const { computeMetrics } = await import(base + 'metrics.js');
 
 // round trip through a file and through a link
 const sc = defaultScenario();
@@ -55,8 +56,16 @@ for (const ex of EXAMPLES) {
   const sim = new Simulation(ex.scenario, new EventLog());
   for (let i = 0; i < 20000 && !sim.finished; i++) sim.step();
   assert.ok(sim.finished, `${ex.name} finishes`);
-  if (ex.expect === 'collision') assert.ok(sim.vehicles.some((v) => v.crashed), `${ex.name} has a collision`);
-  if (ex.expect === 'no-collision') assert.ok(!sim.vehicles.some((v) => v.crashed), `${ex.name} has no collision`);
+  // exact expectations (hand-calculated or regression values, see js/examples.js), checked at two time steps
+  for (const dt of [ex.scenario.timeStep, 0.01]) {
+    const r = new Simulation({ ...structuredClone(ex.scenario), timeStep: dt }, new EventLog());
+    for (let i = 0; i < 200000 && !r.finished; i++) r.step();
+    const m = computeMetrics(r);
+    assert.equal(m.collisions.length, ex.expect.collisions, `${ex.name} (dt ${dt}): collisions`);
+    if (ex.expect.firstCollisionAt !== undefined) assert.ok(Math.abs(m.collisions[0].t - ex.expect.firstCollisionAt) < 2e-3, `${ex.name} (dt ${dt}): first collision ${m.collisions[0].t}`);
+    if (ex.expect.minGap !== undefined) assert.ok(Math.abs(m.minGap.value - ex.expect.minGap) < 1e-6, `${ex.name} (dt ${dt}): min gap ${m.minGap.value}`);
+  }
+  assert.ok(['hand', 'regression'].includes(ex.expect.check), `${ex.name}: say where the expected values come from`);
 }
 
 console.log('all io tests passed');

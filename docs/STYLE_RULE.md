@@ -79,7 +79,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 
 ## 5. Icons
 
-- Lucide only, version pinned in `index.html`; 16 px (14 px in outliner rows and panel headers).
+- Lucide only, the pinned copy in `vendor/lucide/` (no CDN); 16 px (14 px in outliner rows and panel headers).
 - One icon per meaning across the whole project:
 
 | Meaning | Icon |

@@ -68,9 +68,19 @@ function motionOf(v, dt) {
   const m = { x0: v.x, v0: v.speed, a: 0, tSat: 0, vEnd: v.speed, freezeAt: Infinity, freezeX: 0 };
   if (v.crashed) { m.v0 = 0; m.vEnd = 0; return m; }
   if (v.profile?.length) {
-    m.vEnd = speedAt(v, v.x0, v.x + LOOK_AHEAD);
-    m.a = (m.vEnd - m.v0) / dt;
+    // dx/dt = v(x): one RK4 step gives the end position; inside the step the motion is taken with
+    // constant acceleration through that end position (used by the collision search)
+    const f = (x) => speedAt(v, v.x0, x + LOOK_AHEAD);
+    const k1 = f(v.x);
+    const k2 = f(v.x + (dt / 2) * k1);
+    const k3 = f(v.x + (dt / 2) * k2);
+    const k4 = f(v.x + dt * k3);
+    const x1 = v.x + (dt / 6) * (k1 + 2 * k2 + 2 * k3 + k4);
+    m.v0 = k1;
+    m.a = (2 * (x1 - v.x - k1 * dt)) / (dt * dt);
+    m.vEnd = k1 + m.a * dt;
     m.tSat = dt;
+    m.vAfter = f(x1); // speed reported at the end of the step
     return m;
   }
   const dv = v.targetSpeed - v.speed;
@@ -90,6 +100,7 @@ function posAt(m, s) {
 
 function velAt(m, s) {
   if (s >= m.freezeAt) return 0;
+  if (m.vAfter !== undefined && s >= m.tSat) return m.vAfter;
   return s <= m.tSat ? m.v0 + m.a * s : m.vEnd;
 }
 

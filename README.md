@@ -84,4 +84,4 @@ The V2X logic is written from the text of the ETSI standards. Open-source implem
 
 ## Third-party
 
-Icons: [Lucide](https://lucide.dev) 0.460.0, loaded from unpkg.
+Icons: [Lucide](https://lucide.dev) 0.460.0 (ISC license, `vendor/lucide/LICENSE`), copied into `vendor/` so the page works without internet access.

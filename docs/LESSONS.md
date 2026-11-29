@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a speed profile that depended on the time step
+- **What:** the "Speed profile" example collided at 14.634 s with dt = 0.05 s and at 14.614 s with dt = 0.01 s. Found when the examples got exact expected values checked at two time steps.
+- **Why:** motion along a profile is dx/dt = v(x); one speed sample per step is only first-order accurate.
+- **Rule:** integrate state-dependent motion with a higher-order method (RK4 here: the same result to 0.1 ms from dt 0.2 to 0.002 s), and check examples at more than one time step.
+
+## 2026-11-29: a demo that needs the internet
+- **What:** the icons came from a CDN, so a demo on a weak network could show a broken page.
+- **Rule:** serve every file from the repository (`vendor/`, with its license); test once with all external requests blocked.
+
 ## 2026-11-29: a fast vehicle passed through the one ahead
 - **What:** with a time step of 0.5 s or more, a follower at 70 m/s jumped past a stopped vehicle within one step; the run reported no collision and a minimum gap of 5.1 m. With dt = 1 s a chain example listed the wrong pairs (V4→V1). Found by an independent review that ran the code, not by our tests.
 - **Why:** collisions were checked only at the end of a step, after sorting vehicles by their new positions; collision times were the end of the step; reaching the target speed inside a step used the average speed, which is wrong.
