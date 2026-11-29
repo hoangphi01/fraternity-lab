@@ -190,6 +190,36 @@ log.onChange((entry) => {
   pre.scrollTop = pre.scrollHeight;
 });
 
+// ---------- theme: auto -> light -> dark ----------
+
+const THEMES = { auto: 'sun-moon', light: 'sun', dark: 'moon' };
+
+function currentTheme() {
+  return document.documentElement.dataset.theme || 'auto';
+}
+
+function showTheme() {
+  const t = currentTheme();
+  $('btn-theme').title = `Theme: ${t} (T)`;
+  setIcon($('btn-theme'), THEMES[t]);
+  draw(); // canvas colours are read from CSS variables at draw time
+}
+
+$('btn-theme').onclick = () => {
+  const order = Object.keys(THEMES);
+  const next = order[(order.indexOf(currentTheme()) + 1) % order.length];
+  if (next === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = next;
+  try {
+    if (next === 'auto') localStorage.removeItem('theme');
+    else localStorage.setItem('theme', next);
+  } catch (e) { /* storage blocked: the choice lasts for this page only */ }
+  showTheme();
+};
+
+// redraw when the system theme changes while in auto mode
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+
 // ---------- keyboard ----------
 
 document.addEventListener('keydown', (e) => {
@@ -197,7 +227,9 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); $('btn-play').click(); }
   if (e.code === 'ArrowRight' && !$('btn-step').disabled) $('btn-step').click();
   if (e.key === 'r' || e.key === 'R') $('btn-reset').click();
+  if (e.key === 't' || e.key === 'T') $('btn-theme').click();
 });
 
 lucide.createIcons();
+showTheme();
 refresh();

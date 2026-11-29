@@ -65,7 +65,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | N1 | Works in current desktop browsers; usable on a phone-sized screen. |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |
 | N3 | Identical parameters give identical runs (deterministic). |
-| N4 | Light and dark theme. |
+| N4 | Light and dark theme, automatic or chosen by the user. |
 
 ## 7. Open questions
 

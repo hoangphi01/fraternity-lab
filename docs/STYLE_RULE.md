@@ -19,7 +19,8 @@ Never hard-code a colour in CSS or canvas code. Use a variable; on the canvas re
 | `--link` | communication links | blue, 55 % | blue, 60 % |
 | `--range` | communication range area | blue, 8 % | blue, 10 % |
 
-- Every new variable is defined in both themes (`:root` and `@media (prefers-color-scheme: dark)`).
+- Three theme modes, chosen with the toolbar button (shortcut `T`) and remembered in `localStorage`: **auto** (follows the system), **light**, **dark**. The choice is stored as `data-theme` on `<html>`.
+- Every new variable is defined in all three places: `:root` (light), the `prefers-color-scheme: dark` block for auto, and `:root[data-theme="dark"]`.
 - Red (`#dc2626`) is reserved for "recording" and, later, for warnings and emergency braking. Do not use it for decoration.
 - Colour never carries meaning alone: add a label, an icon or a log line.
 
@@ -59,6 +60,7 @@ Never hard-code a colour in CSS or canvas code. Use a variable; on the canvas re
 | settings | `settings` |
 | log, record, export, clear | `scroll-text`, `circle-dot` (on) / `circle` (off), `download`, `eraser` |
 | app | `radio-tower` |
+| theme auto / light / dark | `sun-moon`, `sun`, `moon` |
 
 ## 6. Canvas drawing
 

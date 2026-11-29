@@ -12,7 +12,8 @@ It runs entirely in the browser (static files, no server, no build step) and is 
 - Toolbar: Play / Pause, Step, Reset, playback speed, add or remove vehicles.
 - Settings for the scenario (road length, communication range, time step) and for each vehicle (start position, speed). Editable in setup mode, locked while running.
 - Event log with wall-clock and simulation timestamps, exportable as `.txt`.
-- Keyboard: `Space` play/pause, `→` step, `R` reset.
+- Light, dark or automatic theme (follows the system).
+- Keyboard: `Space` play/pause, `→` step, `R` reset, `T` theme.
 
 ## Run locally
 
