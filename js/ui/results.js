@@ -71,6 +71,18 @@ export function createResults(root, { getSim, getScenario, isPlaying, getStamp, 
         row('Min gap (m)', (r) => f1(r.minGap)),
         row('Min TTC (s)', (r) => f2(r.minTTC)),
       ]));
+      // per vehicle: when the driver brakes in each mode, and how much earlier with EEBL
+      const cause = (c) => ({ event: 'brake event', lights: 'brake lights', EEBL: 'EEBL warning' }[c] ?? '');
+      const pv = comparison.result.perVehicle;
+      box.appendChild(el('h3', null, 'Per vehicle'));
+      box.appendChild(table(['Vehicle', 'Brakes, sensor only (s)', 'Brakes, with EEBL (s)', 'Earlier by (s)', 'Crash (sensor / EEBL)'],
+        pv.map((v) => [
+          `V${v.id}`,
+          v.sensorBrake === null ? '—' : `${f2(v.sensorBrake)} · ${cause(v.sensorCause)}`,
+          v.eeblBrake === null ? '—' : `${f2(v.eeblBrake)} · ${cause(v.eeblCause)}`,
+          v.earlier === null ? '—' : v.earlier > 0 ? `${f2(v.earlier)}` : '0',
+          `${v.sensorCrash ? 'yes' : 'no'} / ${v.eeblCrash ? 'yes' : 'no'}`,
+        ])));
     }
     return box;
   }
@@ -109,8 +121,13 @@ export function createResults(root, { getSim, getScenario, isPlaying, getStamp, 
         m.collisions.map((c) => [f2(c.t), `V${c.follower}`, `V${c.lead}`, f1(c.closing)])));
     }
     root.appendChild(el('h3', null, 'Vehicles'));
-    root.appendChild(table(['Vehicle', 'Start x (m)', 'End x (m)', 'End speed (m/s)', 'Max speed (m/s)', 'Crashed at (s)'],
-      [...m.vehicles].sort((a, b) => a.id - b.id).map((v) => [`V${v.id}`, f1(v.startX), f1(v.endX), f1(v.endSpeed), f1(v.maxSpeed), f2(v.crashedAt)])));
+    const live = new Map(sim.vehicles.map((v) => [v.id, v]));
+    const why = (c) => ({ event: 'brake event', lights: 'brake lights', EEBL: 'EEBL warning' }[c] ?? '—');
+    root.appendChild(table(['Vehicle', 'Start x (m)', 'End x (m)', 'End speed (m/s)', 'Max speed (m/s)', 'Warned at (s)', 'Brakes at (s)', 'Cause', 'Crashed at (s)'],
+      [...m.vehicles].sort((a, b) => a.id - b.id).map((v) => {
+        const s = live.get(v.id);
+        return [`V${v.id}`, f1(v.startX), f1(v.endX), f1(v.endSpeed), f1(v.maxSpeed), f2(s?.warnedAt), f2(s?.brakeStart), s?.brakeStart === undefined ? '—' : why(s.brakeCause), f2(v.crashedAt)];
+      })));
     root.appendChild(el('p', 'hint', 'Gap: front of a follower to the rear of the vehicle ahead. TTC: gap / closing speed, while the follower is faster.'));
   }
 

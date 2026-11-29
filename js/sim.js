@@ -326,6 +326,7 @@ export class Simulation {
       const m = motion.get(v);
       v.braking = true;
       v.brakeStart = at;
+      v.brakeCause = cause === 'reacts' ? v.reactCause : 'event';
       v.targetSpeed = 0;
       v.accel = v.brakeDecel;
       brakeFrom(m, at - t0, v.brakeDecel);
@@ -363,14 +364,17 @@ export class Simulation {
       if (hit === null) continue;
       f.lightsSeen = true;
       const at = t0 + hit;
-      this.scheduleReaction(f, at, `sees ${lead.crashed && !lead.braking ? 'the crashed' : 'the brake lights of'} V${lead.id}`);
+      f.lightsAt = at;
+      this.scheduleReaction(f, at, `sees ${lead.crashed && !lead.braking ? 'the crashed' : 'the brake lights of'} V${lead.id}`, 'lights');
     }
   }
 
-  scheduleReaction(u, at, what) {
+  // cause: 'lights' | 'EEBL' (kept for the earliest reaction)
+  scheduleReaction(u, at, what, cause) {
     const t = at + u.reactionTime;
     if (u.braking || u.crashed || (u.reactAt !== undefined && u.reactAt <= t)) return;
     u.reactAt = t;
+    u.reactCause = cause;
     u.warnedAt ??= at;
     this.log.add(at, `V${u.id}`, `${what}, reacts at ${t.toFixed(2)} s`);
   }
@@ -421,7 +425,7 @@ export class Simulation {
         u.denmInformed = (u.denmInformed ?? 0) + 1;
         u.eeblAt ??= ev.t;
         this.log.add(ev.t, 'EEBL', `V${u.id} receives ${ev.denm.actionId} from V${ev.denm.stationId}`);
-        this.scheduleReaction(u, ev.t, 'EEBL warning');
+        this.scheduleReaction(u, ev.t, 'EEBL warning', 'EEBL');
       }
     }
   }

@@ -179,9 +179,10 @@ export function createCommands(app) {
     },
 
     compare() {
-      const { sensor, eebl, verdict } = compareModes(sc());
+      const { sensor, eebl, verdict, perVehicle } = compareModes(sc());
       const line = (name, r) => `${name.padEnd(14)} collisions ${r.collisions}, first ${r.firstCollisionAt === null ? '—' : f(r.firstCollisionAt, 2) + ' s'}, min gap ${r.minGap === null ? '—' : f(r.minGap) + ' m'}, min TTC ${r.minTTC === null ? '—' : f(r.minTTC, 2) + ' s'}`;
-      return [verdict, line('sensor only', sensor), line('sensor + EEBL', eebl)].join('\n');
+      const per = perVehicle.map((v) => `  V${v.id}: brakes ${v.sensorBrake === null ? '—' : f(v.sensorBrake, 2) + ' s'} (sensor) / ${v.eeblBrake === null ? '—' : f(v.eeblBrake, 2) + ' s'} (EEBL)${v.earlier > 0 ? `, ${f(v.earlier, 2)} s earlier` : ''}${v.sensorCrash || v.eeblCrash ? `, crash ${v.sensorCrash ? 'yes' : 'no'} / ${v.eeblCrash ? 'yes' : 'no'}` : ''}`);
+      return [verdict, line('sensor only', sensor), line('sensor + EEBL', eebl), ...per].join('\n');
     },
 
     csv() { app.csv(); return 'CSV downloaded'; },

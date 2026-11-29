@@ -16,6 +16,7 @@ function summary(scenario) {
     minGap: m.minGap?.value ?? null,
     minTTC: m.minTTC?.value ?? null,
     safe: m.collisions.length === 0,
+    vehicles: sim.vehicles.map((v) => ({ id: v.id, brakeStart: v.brakeStart ?? null, cause: v.brakeCause ?? null, warnedAt: v.warnedAt ?? null, crashed: Boolean(v.crashed) })),
   };
 }
 
@@ -32,5 +33,11 @@ export function compareModes(scenario) {
     verdict = a === b ? `No collision in either mode; same min gap (${a} m)`
       : `No collision in either mode; EEBL ${Number(b) > Number(a) ? 'increases' : 'decreases'} the min gap from ${a} to ${b} m`;
   }
-  return { sensor, eebl, verdict };
+  // per vehicle: braking time in both modes; earlier = how much sooner the driver brakes with EEBL
+  const perVehicle = sensor.vehicles.map((s) => {
+    const e = eebl.vehicles.find((v) => v.id === s.id);
+    const earlier = s.brakeStart !== null && e.brakeStart !== null ? Number((s.brakeStart - e.brakeStart).toFixed(9)) : null;
+    return { id: s.id, sensorBrake: s.brakeStart, eeblBrake: e.brakeStart, earlier, sensorCause: s.cause, eeblCause: e.cause, sensorCrash: s.crashed, eeblCrash: e.crashed };
+  });
+  return { sensor, eebl, verdict, perVehicle };
 }

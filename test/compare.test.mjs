@@ -14,6 +14,14 @@ assert.equal(c.eebl.safe, false);
 assert.equal(c.verdict, 'EEBL reduces collisions from 4 to 1');
 assert.equal(ex.mode, 'eebl', 'the input scenario is not changed');
 
+// per vehicle: when each one brakes in both modes, why, and how much earlier with EEBL
+assert.deepEqual(c.sensor.vehicles.map((v) => v.brakeStart), [1, 2, 3, 4, 5]);
+assert.deepEqual(c.eebl.vehicles.map((v) => v.brakeStart), [1, 2, 2, 2, 2]);
+assert.deepEqual(c.perVehicle.map((v) => v.earlier), [0, 0, 1, 2, 3]);
+assert.deepEqual(c.sensor.vehicles.map((v) => v.cause), ['event', 'lights', 'lights', 'lights', 'lights']);
+assert.deepEqual(c.eebl.vehicles.map((v) => v.cause), ['event', 'lights', 'EEBL', 'EEBL', 'EEBL']);
+assert.deepEqual(c.perVehicle.map((v) => [v.sensorCrash, v.eeblCrash]), [[true, true], [true, true], [true, false], [true, false], [true, false]]);
+
 // wider spacing (gap 25.1 m > 20 m): no collision in either mode
 const wide = structuredClone(ex);
 wide.vehicles.forEach((v, i) => { v.x = 250 - i * 30; });

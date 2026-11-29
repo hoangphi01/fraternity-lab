@@ -18,7 +18,7 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Drivers and EEBL (models):** emergency brake events; each driver reacts after a reaction time and brakes to a stop. *Sensor only*: the driver sees the brake lights of the vehicle directly ahead. *Sensor + EEBL*: a hard-braking equipped vehicle also warns every equipped vehicle behind it within range D.
 - **DENM (ETSI TS 103 831 v2.3.1):** the EEBL warning is a DENM (cause 99 / sub cause 1) with actionId, detectionTime, referenceTime, validityDuration (default 600 s) and optional repetition; receivers keep a message table and discard expired, repeated and older DENMs (clause 8.4.2). A vehicle that comes into range later is warned by a repetition. Brake lights are seen within a sensor range.
 - **Channel for EEBL warnings (model):** latency, jitter and loss with a seeded random generator; the seed is part of the scenario and of the stamp.
-- **Compare sensor-only vs EEBL** (Results tab or `compare`): the same scenario run both ways, with a one-line verdict.
+- **Compare sensor-only vs EEBL** (Results tab or `compare`): the same scenario run both ways, with a one-line verdict and a table per vehicle: when its driver brakes in each mode, why (brake event, brake lights, EEBL warning), how many seconds earlier with EEBL, and whether it crashes.
 - **Speed chart** (floating, movable, resizable): planned speeds in setup, recorded speeds during a run.
 - **Results:** collisions, minimum gap, minimum time to collision (TTC); export the run (t, x, v of every vehicle) as CSV.
 - **Command window:** `add(x, v)`, `set(id, key, value)`, `point(id, s, v)`, `run(10)`, `results`, `sweep(...)`, … (type `help`).
