@@ -1,6 +1,6 @@
 // Outliner: tree of scene objects. Clicking a row selects it.
 
-export function createOutliner(root, { getScenario, getSelected, onSelect }) {
+export function createOutliner(root, { getScenario, getSelected, onSelect, onContextMenu }) {
   let builtKey = null;
 
   function row(depth, icon, text, id, selected) {
@@ -10,6 +10,11 @@ export function createOutliner(root, { getScenario, getSelected, onSelect }) {
     r.innerHTML = `<i data-lucide="${icon}"></i><span></span>`;
     r.querySelector('span').textContent = text;
     r.onclick = () => onSelect(id);
+    r.oncontextmenu = (e) => {
+      e.preventDefault();
+      onSelect(id);
+      onContextMenu({ clientX: e.clientX, clientY: e.clientY, id: typeof id === 'number' ? id : null, x: null });
+    };
     return r;
   }
 

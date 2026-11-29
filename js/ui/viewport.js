@@ -1,8 +1,8 @@
 // Viewport interaction: zoom (wheel / pinch), pan (drag empty space, middle button, or Shift+drag),
 // select (click), move vehicles along the road (drag, setup only), frame all (Home).
-import { fitView, zoomAt, pan, toWorld } from '../camera.js';
+import { fitView, frameSpan, zoomAt, pan, toWorld } from '../camera.js';
 
-export function createViewport(canvas, { renderer, getSim, isLocked, getSelected, onSelect, onMoveVehicle, onMoveEnd, redraw }) {
+export function createViewport(canvas, { renderer, getSim, isLocked, getSelected, onSelect, onMoveVehicle, onMoveEnd, onContextMenu, redraw }) {
   let view = null;
   let hoverId = null;
   let drag = null; // { kind: 'pan' | 'vehicle' | 'maybe-select', ... }
@@ -104,10 +104,26 @@ export function createViewport(canvas, { renderer, getSim, isLocked, getSelected
     if (!drag && hoverId !== null) { hoverId = null; redraw(); }
   });
 
+  // right click: what is under the cursor, and where on the road
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const [sx, sy] = local(e);
+    const [w, h] = renderer.size();
+    onContextMenu({ clientX: e.clientX, clientY: e.clientY, id: renderer.hit(getSim(), view, sx, sy), x: toWorld(view, w, h, sx, sy)[0] });
+  });
+
   new ResizeObserver(resized).observe(canvas);
+
+  // 30 m around the vehicle on each side
+  function frameVehicle(v) {
+    const [w, h] = renderer.size();
+    view = frameSpan(v.x - v.length - 30, v.x + 30, w, h);
+    redraw();
+  }
 
   return {
     frameAll,
+    frameVehicle,
     draw(opts) {
       if (view) renderer.draw(getSim(), view, { ...opts, selectedId: getSelected(), hoverId });
     },

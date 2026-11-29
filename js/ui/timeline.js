@@ -3,11 +3,13 @@
 const TICK_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600];
 const PAD = 16; // px left and right
 
-// Expected end of the run: the slowest vehicle reaches the end of the road (60 s if nobody moves).
+// Expected end of the run (rough): the slowest vehicle reaches the end of the road at its target
+// speed (60 s if nobody moves). Only sets the scale of the time axis.
 export function expectedEnd(scenario) {
   let t = 0;
   for (const v of scenario.vehicles) {
-    if (v.speed > 0) t = Math.max(t, (scenario.roadLength - v.x) / v.speed);
+    const s = (v.targetSpeed ?? v.speed) > 0 ? (v.targetSpeed ?? v.speed) : v.speed;
+    if (s > 0) t = Math.max(t, (scenario.roadLength - v.x) / s);
   }
   return t > 0 ? t : 60;
 }
@@ -61,9 +63,10 @@ export function createTimeline(canvas, { getSim }) {
     ctx.stroke();
 
     // event markers
-    const colors = { LINK: css('--accent'), SIM: css('--muted') };
+    const colors = { LINK: css('--accent'), SIM: css('--muted'), COLLISION: css('--danger') };
     const y = Math.max(34, h / 2 + 6);
-    for (const m of markers) {
+    const rank = (m) => (m.source === 'COLLISION' ? 2 : m.source === 'SIM' ? 0 : 1); // most important on top
+    for (const m of [...markers].sort((a, b) => rank(a) - rank(b))) {
       const x = X(m.simTime);
       ctx.fillStyle = colors[m.source] || css('--select');
       ctx.beginPath();

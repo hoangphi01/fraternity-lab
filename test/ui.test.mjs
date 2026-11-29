@@ -18,6 +18,12 @@ near(fit.ppm, 2); near(fit.cx, 250);
 near(cam.toScreen(fit, 1096, 400, 0, 0)[0], 48);   // road start at the left margin
 near(cam.toScreen(fit, 1096, 400, 500, 0)[0], 1048); // road end at the right margin
 
+// frame a span: [100, 160] m fills the width minus the margins, centred
+const fs = cam.frameSpan(100, 160, 1096, 400);
+near(cam.toScreen(fs, 1096, 400, 100, 0)[0], 48);
+near(cam.toScreen(fs, 1096, 400, 160, 0)[0], 1048);
+near(fs.cy, 0);
+
 // zoom keeps the point under the cursor fixed
 const z = cam.zoomAt(view, 800, 400, 123, 77, 2.5);
 const before = cam.toWorld(view, 800, 400, 123, 77);

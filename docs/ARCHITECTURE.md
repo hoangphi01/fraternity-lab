@@ -33,7 +33,9 @@ flowchart LR
 | Outliner | `js/ui/outliner.js` | tree of objects, selection | edit values |
 | Properties | `js/ui/properties.js`, `js/ui/numfield.js` | fields generated from `PARAMS` | know about specific parameters |
 | Timeline | `js/ui/timeline.js` | time ruler, playhead, event markers | decide anything about the simulation |
+| Speed chart | `js/ui/speedchart.js` | speed over time from `sim.history`; planned profile in setup | decide anything about the simulation |
 | Layout | `js/ui/layout.js` | splitters and remembered area sizes | — |
+| Context menu | `js/ui/contextmenu.js` | showing a menu of items, keyboard navigation, closing | know which actions exist (the caller passes them) |
 | Log | `js/log.js` | event entries, text export | decide anything about the simulation |
 | Wiring | `js/main.js` | selection, run loop, keyboard, theme | contain simulation rules |
 

@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a default that hides a feature
+- **What:** a vehicle without an explicit target speed took the global default (20 m/s) and started to accelerate, which broke the old constant-speed tests.
+- **Rule:** a new per-object parameter defaults to the value that keeps the old behaviour (here: target speed = initial speed).
+
 ## 2026-11-29: to scale is not always readable
 - **What:** with the whole 500 m road in view, a 3.5 m lane and 4.9 m cars were only a few pixels.
 - **Rule:** keep positions along the road to scale, give the lane and vehicles a minimum on-screen size, and say so in the overlay ("widths not to scale").

@@ -61,6 +61,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - Buttons and selects: 24 px high, radius 4 px, `--field` background, no border; hover `--field-hover`.
 - Icon buttons: 26 × 24 px, transparent; active or "on" state uses `--accent-soft` and `--accent`.
 - **Number fields** (`js/ui/numfield.js`): 22 px high, label left, value and unit right; drag sideways to change (4 px per step), click to type, ‹ › on hover, arrow keys when focused. Values are clamped to min/max, rounded to the step and always shown with a dot.
+- **Context menus** (`js/ui/contextmenu.js`): min 200 px wide, `--header` background, radius 6 px, shadow; a muted title naming the object, items 26 px with icon, label and shortcut on the right, separators between groups; disabled items stay visible. Order: view actions, then edit actions, then Delete last.
 - Every button has a `title` with its name and shortcut, for example `Play / Pause (Space)`.
 - Disabled controls use opacity 0.4–0.5 and a not-allowed cursor; disable instead of hiding.
 
@@ -79,6 +80,8 @@ The screen is split into areas, each with its own 28 px header (title left, area
 | viewport / properties | `box`, `sliders-horizontal` |
 | overlays: grid / links / range / labels | `grid-3x3`, `spline`, `radar`, `tag` |
 | timeline / log | `clock`, `scroll-text` |
+| speed chart | `chart-line` |
+| menu: frame selected / duplicate / brake to stop / add here | `focus`, `copy`, `circle-stop`, `map-pin-plus` |
 | record, export, clear | `circle-dot` (on) / `circle` (off), `download`, `eraser` |
 | panel open | `chevron-down` (rotated when closed) |
 | app | `radio-tower` |
@@ -91,7 +94,9 @@ The screen is split into areas, each with its own 28 px header (title left, area
 - Positions along the road are always to scale. When zoomed out, the lane (min 28 px) and vehicles (min 16 × 10 px) are drawn wider than to scale; the overlay text then says "widths not to scale".
 - Grid: minor lines at least 12 px apart (1, 2, 5, 10, … m), major lines every 5 minor; distance labels on major lines at the bottom edge.
 - Links are arcs above the vehicles; the range of the selected vehicle is a translucent band with a dashed edge.
-- The selected vehicle has a 2 px `--select` outline; a hovered vehicle a 1 px `--muted` outline.
+- The selected vehicle has a 2 px `--select` outline; a hovered vehicle a 1 px `--muted` outline; a crashed vehicle is filled with `--danger`.
+- Labels never overlap: a label that would overlap its neighbour moves one row down (viewport) or is spread vertically (chart).
+- Speed chart: one axis (m/s), other vehicles `--muted` 1.25 px, the selected vehicle `--select` 2 px, dashed while planned, collisions as `--danger` dots; direct labels at line ends (all lines up to 4 vehicles, otherwise only the selected one).
 - Overlay text top-left in `--muted`: view, grid step, selected vehicle position.
 
 ## 7. Code

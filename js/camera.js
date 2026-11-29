@@ -13,10 +13,15 @@ export function toWorld(view, w, h, sx, sy) {
   return [view.cx + (sx - w / 2) / view.ppm, view.cy - (sy - h / 2) / view.ppm];
 }
 
-// Whole road visible with a margin of `margin` px on each side.
+// The span [x0, x1] (m) of the road fills the width, with a margin of `margin` px on each side.
+export function frameSpan(x0, x1, w, h, margin = 48) {
+  const ppm = clamp((w - 2 * margin) / Math.max(1, x1 - x0), MIN_PPM, MAX_PPM);
+  return { cx: (x0 + x1) / 2, cy: 0, ppm };
+}
+
+// Whole road visible.
 export function fitView(roadLength, w, h, margin = 48) {
-  const ppm = clamp((w - 2 * margin) / roadLength, MIN_PPM, MAX_PPM);
-  return { cx: roadLength / 2, cy: 0, ppm };
+  return frameSpan(0, roadLength, w, h, margin);
 }
 
 // Zoom by `factor`, keeping the world point under the screen point (sx, sy) fixed.

@@ -35,9 +35,14 @@
           <button class="icon-btn on" data-overlay="links" title="Links"><i data-lucide="spline"></i></button>
           <button class="icon-btn on" data-overlay="range" title="Range of the selected vehicle"><i data-lucide="radar"></i></button>
           <button class="icon-btn on" data-overlay="labels" title="Labels"><i data-lucide="tag"></i></button>
+          <button class="icon-btn on" data-overlay="chart" title="Speed chart"><i data-lucide="chart-line"></i></button>
         </span>
       </header>
       <canvas id="viewport"></canvas>
+      <div id="speed-box" class="float-box">
+        <header><i data-lucide="chart-line"></i> Speed (m/s)<span class="spacer"></span><span id="speed-mode" class="hint"></span></header>
+        <canvas id="speed-chart"></canvas>
+      </div>
     </section>
 
     <div class="splitter v" data-target="right" data-dim="width" data-from="end"></div>
@@ -88,7 +93,7 @@
   </section>
 
   <footer id="statusbar">
-    <span>Space Play · → Step · R Reset · Drag vehicle to move · Wheel zoom · Drag empty to pan · Home Frame all · T Theme</span>
+    <span>Space Play · → Step · R Reset · Right click for menu · Drag vehicle to move · Wheel zoom · Drag empty to pan · Home Frame all · F Frame selected · ⇧D Duplicate · T Theme</span>
     <span class="spacer"></span>
     <span id="status"></span>
   </footer>

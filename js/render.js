@@ -91,7 +91,7 @@ export function createRenderer(canvas) {
       bg: css('--viewport'), gridMinor: css('--grid-minor'), gridMajor: css('--grid-major'),
       road: css('--road'), roadLine: css('--road-line'), vehicle: css('--vehicle'), nose: css('--vehicle-nose'),
       select: css('--select'), link: css('--link'), range: css('--range'), rangeEdge: css('--range-edge'),
-      text: css('--text'), muted: css('--muted'),
+      text: css('--text'), muted: css('--muted'), danger: css('--danger'),
     };
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, w, h);
@@ -137,7 +137,7 @@ export function createRenderer(canvas) {
     for (const v of sim.vehicles) {
       const r = vehicleRect(view, v);
       const isSel = v.id === selectedId;
-      ctx.fillStyle = c.vehicle;
+      ctx.fillStyle = v.crashed ? c.danger : c.vehicle;
       ctx.beginPath();
       ctx.roundRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, Math.min(4, (r.y1 - r.y0) / 3));
       ctx.fill();
@@ -152,9 +152,25 @@ export function createRenderer(canvas) {
         ctx.roundRect(r.x0 - 2, r.y0 - 2, r.x1 - r.x0 + 4, r.y1 - r.y0 + 4, 5);
         ctx.stroke();
       }
-      if (overlays.labels) {
-        ctx.fillStyle = isSel ? c.select : c.text;
-        ctx.fillText(isSel ? `V${v.id} · ${v.speed} m/s` : `V${v.id}`, (r.x0 + r.x1) / 2, r.y1 + 14);
+    }
+
+    // labels below the vehicles; a label that would overlap the one on its left goes one row lower
+    if (overlays.labels) {
+      const items = sim.vehicles.map((v) => {
+        const r = vehicleRect(view, v);
+        const isSel = v.id === selectedId;
+        const state = v.crashed ? 'crashed' : `${v.speed.toFixed(1)} m/s`;
+        const text = isSel || v.crashed ? `V${v.id} · ${state}` : `V${v.id}`;
+        const color = v.crashed ? c.danger : isSel ? c.select : c.text;
+        return { cx: (r.x0 + r.x1) / 2, y: r.y1 + 14, text, color, w: ctx.measureText(text).width };
+      }).sort((a, b) => a.cx - b.cx);
+      const rowEnds = []; // right edge of the last label in each row
+      for (const it of items) {
+        let row = 0;
+        while (rowEnds[row] !== undefined && rowEnds[row] > it.cx - it.w / 2 - 4) row++;
+        rowEnds[row] = it.cx + it.w / 2;
+        ctx.fillStyle = it.color;
+        ctx.fillText(it.text, it.cx, it.y + row * 13);
       }
     }
 

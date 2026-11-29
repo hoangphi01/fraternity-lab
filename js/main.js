@@ -1,12 +1,14 @@
 // Wiring: selection, run loop, toolbar, keyboard, theme. No simulation rules here.
 import { Simulation, defaultScenario, VEHICLE_DEFAULTS, PARAMS } from './sim.js';
-import { EventLog } from './log.js';
+import { EventLog, localTimestamp } from './log.js';
 import { createRenderer } from './render.js';
 import { createViewport } from './ui/viewport.js';
 import { createProperties } from './ui/properties.js';
 import { createOutliner } from './ui/outliner.js';
 import { createTimeline } from './ui/timeline.js';
 import { initLayout } from './ui/layout.js';
+import { createSpeedChart } from './ui/speedchart.js';
+import { openMenu } from './ui/contextmenu.js';
 
 const VERSION = '0.2.0';
 const MAX_VEHICLES = 50;
@@ -21,7 +23,7 @@ let selectedId = null;
 let playing = false;
 let lastFrame = 0;
 let carry = 0; // simulated seconds not yet stepped
-const overlays = { grid: true, links: true, range: true, labels: true };
+const overlays = { grid: true, links: true, range: true, labels: true, chart: true };
 
 const locked = () => sim.started;
 const selectedVehicle = () => scenario.vehicles.find((v) => v.id === selectedId) || null;
@@ -44,6 +46,7 @@ const viewport = createViewport($('viewport'), {
     log.add(0, `V${id}`, `moved to ${scenario.vehicles.find((o) => o.id === id).x} m`);
     properties.invalidate();
   },
+  onContextMenu: (c) => showContextMenu(c),
   redraw: () => refresh(),
 });
 
@@ -64,9 +67,12 @@ const outliner = createOutliner($('outliner'), {
   getScenario: () => scenario,
   getSelected: () => (selectedId === null && properties.tab === 'scenario' ? 'scenario' : selectedId),
   onSelect: select,
+  onContextMenu: (c) => showContextMenu(c),
 });
 
 const timeline = createTimeline($('timeline'), { getSim: () => sim });
+const speedChart = createSpeedChart($('speed-chart'), { getSim: () => sim, getSelected: () => selectedId });
+new ResizeObserver(() => { speedChart.resize(); speedChart.draw(); }).observe($('speed-chart'));
 new ResizeObserver(() => { timeline.resize(); timeline.draw(); }).observe($('timeline'));
 initLayout(() => {});
 
@@ -101,6 +107,9 @@ function refresh() {
   properties.sync();
   viewport.draw({ overlays });
   timeline.draw();
+  $('speed-box').hidden = !overlays.chart;
+  $('speed-mode').textContent = sim.started ? 'recorded' : 'planned';
+  if (overlays.chart) speedChart.draw();
 }
 
 function setIcon(button, name) {
@@ -148,15 +157,64 @@ $('btn-reset').onclick = () => {
 
 // ---------- tools ----------
 
-$('btn-add').onclick = () => {
+// Add a vehicle at x (m), or 40 m behind the last vehicle; `from` copies its motion parameters.
+function addVehicle(x, from) {
   const id = Math.max(0, ...scenario.vehicles.map((v) => v.id)) + 1;
-  const rear = Math.min(...scenario.vehicles.map((v) => v.x));
-  const x = Math.max(VEHICLE_DEFAULTS.length, rear - 40); // 40 m behind the last vehicle
-  scenario.vehicles.push({ id, x, speed: VEHICLE_DEFAULTS.speed });
+  if (x === undefined) x = Math.min(...scenario.vehicles.map((v) => v.x)) - 40;
+  x = Math.round(Math.min(scenario.roadLength, Math.max(VEHICLE_DEFAULTS.length, x)));
+  const src = from || VEHICLE_DEFAULTS;
+  scenario.vehicles.push({ id, x, speed: src.speed, targetSpeed: src.targetSpeed, accel: src.accel });
+  log.add(0, `V${id}`, from ? `duplicated from V${from.id} at ${x} m` : `added at ${x} m`);
   selectedId = id;
   properties.setTab('vehicle');
   applySetup();
-};
+}
+
+function duplicateVehicle(id) {
+  const v = scenario.vehicles.find((o) => o.id === id);
+  addVehicle(v.x - VEHICLE_DEFAULTS.length - 10, v); // 10 m gap behind the original
+}
+
+function frameSelected() {
+  const v = sim.vehicles.find((o) => o.id === selectedId);
+  if (v) viewport.frameVehicle(v);
+}
+
+const canAdd = () => !locked() && scenario.vehicles.length < MAX_VEHICLES;
+
+// Right click in the viewport or the outliner: a vehicle menu or a scenario menu.
+function showContextMenu({ clientX, clientY, id, x }) {
+  let items;
+  if (id !== null) {
+    select(id);
+    const v = scenario.vehicles.find((o) => o.id === id);
+    items = [
+      { title: `Vehicle V${id}` },
+      { label: 'Frame selected', icon: 'focus', shortcut: 'F', action: frameSelected },
+      { label: 'Properties', icon: 'sliders-horizontal', action: () => properties.setTab('vehicle') },
+      { separator: true },
+      { label: 'Duplicate', icon: 'copy', shortcut: '⇧D', disabled: !canAdd(), action: () => duplicateVehicle(id) },
+      { label: 'Brake to stop', icon: 'circle-stop', disabled: locked() || v.targetSpeed === 0,
+        action: () => { v.targetSpeed = 0; log.add(0, `V${id}`, 'target speed set to 0 (brake to stop)'); properties.invalidate(); applySetup(); } },
+      { separator: true },
+      { label: 'Delete', icon: 'trash-2', shortcut: 'Del', disabled: locked() || scenario.vehicles.length <= 1,
+        action: () => $('btn-remove').click() },
+    ];
+  } else {
+    items = [
+      { title: 'Scenario' },
+      ...(x !== null ? [{ label: `Add vehicle here (${Math.round(Math.min(scenario.roadLength, Math.max(0, x)))} m)`, icon: 'map-pin-plus', disabled: !canAdd(), action: () => addVehicle(x) }] : []),
+      { label: 'Add vehicle', icon: 'plus', shortcut: 'A', disabled: !canAdd(), action: () => addVehicle() },
+      { separator: true },
+      { label: 'Frame all', icon: 'scan', shortcut: 'Home', action: () => viewport.frameAll() },
+      { label: 'Scenario properties', icon: 'settings-2', action: () => select('scenario') },
+    ];
+  }
+  if (locked()) items.push({ separator: true }, { title: 'Reset (R) to edit the scenario' });
+  openMenu(clientX, clientY, items);
+}
+
+$('btn-add').onclick = () => addVehicle();
 
 $('btn-remove').onclick = () => {
   scenario.vehicles = scenario.vehicles.filter((v) => v.id !== selectedId);
@@ -195,7 +253,8 @@ $('btn-export').onclick = () => {
   const blob = new Blob([log.toText()], { type: 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `v2x-lab-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
+  // local time in the file name too, e.g. v2x-lab-log-2026-11-29_13-29-25.txt
+  a.download = `v2x-lab-log-${localTimestamp(new Date()).slice(0, 19).replace(' ', '_').replace(/:/g, '-')}.txt`;
   a.click();
   URL.revokeObjectURL(a.href);
 };
@@ -240,6 +299,11 @@ $('btn-theme').onclick = () => {
 
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refresh);
 
+// the app has its own context menus; keep the browser menu only where text can be copied or typed
+document.addEventListener('contextmenu', (e) => {
+  if (!e.target.closest('#log, input')) e.preventDefault();
+});
+
 // ---------- keyboard ----------
 
 document.addEventListener('keydown', (e) => {
@@ -251,6 +315,8 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'a' || e.key === 'A') { if (!$('btn-add').disabled) $('btn-add').click(); }
   else if (e.key === 'Delete' || e.key === 'Backspace') { if (!$('btn-remove').disabled) $('btn-remove').click(); }
   else if (e.key === 'Home') $('btn-frame').click();
+  else if ((e.key === 'd' || e.key === 'D') && e.shiftKey) { if (selectedId !== null && canAdd()) duplicateVehicle(selectedId); }
+  else if (e.key === 'f' || e.key === 'F') frameSelected();
 });
 
 lucide.createIcons();

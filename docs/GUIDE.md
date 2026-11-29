@@ -29,6 +29,7 @@
 
 - A value from a standard: `// ETSI EN 302 637-2 v1.4.1, clause 6.1.3: T_GenCamMin = 100 ms`.
 - A model choice: `// model parameter, not from a standard`.
+- Implement V2X rules from the ETSI text. Use Vanetza / Vanetza-NAP (LGPLv3) only to compare outputs; do not translate their code, which would make the translated files LGPLv3.
 - Never write a value from memory. If the source is not at hand, mark it `// TODO verify source` and do not merge it as final.
 
 ## 4. Icons and libraries

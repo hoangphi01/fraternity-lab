@@ -1,4 +1,16 @@
-// Event log with wall-clock and simulation timestamps, exported as plain text.
+// Event log with wall-clock (browser local time) and simulation timestamps, exported as plain text.
+
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+
+// Local time of the browser with its UTC offset, e.g. "2026-11-29 13:29:25.938 +01:00".
+export function localTimestamp(d) {
+  const off = -d.getTimezoneOffset(); // minutes east of UTC
+  const sign = off >= 0 ? '+' : '-';
+  const a = Math.abs(off);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} `
+    + `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)} `
+    + `${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+}
 
 export class EventLog {
   constructor() {
@@ -24,7 +36,7 @@ export class EventLog {
   }
 
   static format(e) {
-    return `${e.wall.toISOString()}  t=${e.simTime.toFixed(3)}s  [${e.source}] ${e.message}`;
+    return `${localTimestamp(e.wall)}  t=${e.simTime.toFixed(3)}s  [${e.source}] ${e.message}`;
   }
 
   toText() {

@@ -19,7 +19,8 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 1. **Faithful to the standard.** Standard values cite their source (document, version, clause). Model choices are labelled as model choices.
 2. **Step by step.** Every run can be paused and stepped; the current step is highlighted.
 3. **Static and simple.** Runs in the browser from static files. No server, no build step, no account.
-4. **Building blocks.** Features are added as separate blocks with a fixed contract (see [ARCHITECTURE.md](ARCHITECTURE.md)).
+4. **Written from the standard.** V2X behaviour is implemented from the ETSI documents, clause by clause. Open-source stacks (Vanetza, Vanetza-NAP) serve as a reference: the same input must give the same output, but their code is not translated.
+5. **Building blocks.** Features are added as separate blocks with a fixed contract (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## 5. Scope
 
@@ -35,6 +36,16 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - Viewport with grid, zoom, pan, frame all, overlay toggles; drag vehicles along the road in setup.
 - Properties generated from a parameter schema; drag / type / step number fields.
 - Timeline with playhead and event markers.
+
+### Milestone 0.6: motion and speed chart (done)
+- Per vehicle: initial speed, target speed, acceleration; speed changes linearly toward the target (model).
+- Collision model: when a vehicle reaches the rear of the vehicle ahead, both stop at once; logged as `COLLISION`, red on the road, the timeline and the chart.
+- Speed chart: planned profile in setup, recorded speeds during the run, hover values.
+
+### Milestone 0.7: context menus (done)
+- Right click on a vehicle (viewport or outliner): frame selected, properties, duplicate, brake to stop, delete.
+- Right click on empty space: add vehicle here (at the cursor), add vehicle, frame all, scenario properties.
+- Shortcuts `Shift+D` duplicate, `F` frame selected.
 
 ### Milestone 1: CAM generation
 - Show each CAM transmission as a pulse.
@@ -54,7 +65,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - Replay of recorded runs (ROS bag, pcap).
 - Packet loss and latency in the channel model.
 - Seek on the timeline (replay the deterministic run up to a time).
-- Free 2D placement: several lanes, lane changes, vehicles placed anywhere on the plane (needs a 2D core).
+- Free 2D placement: several lanes, lane changes, curved roads, vehicles placed anywhere on the plane (needs a 2D core). Heading, yaw rate and curvature become meaningful vehicle properties only then; on the current straight single lane they would be constant.
 - A 3D view.
 
 ### Non-goals
@@ -69,10 +80,12 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F1 | Parameters can be set before a run and are locked during it; Reset returns to setup. |
 | F2 | Play, Pause and Step work at any point of a run; playback speed is adjustable. |
 | F3 | Vehicles can be added and removed (up to 50). |
-| F4 | Every event is logged with wall-clock time and simulation time; the log can be exported as `.txt`. |
+| F4 | Every event is logged with simulation time and wall-clock time in the browser's local time zone, with the UTC offset; the log can be exported as `.txt`. |
 | F5 | Selecting a vehicle (viewport or outliner) shows its settings and its communication range. |
 | F6 | In setup, vehicles can be placed by dragging them in the viewport. |
 | F7 | The viewport can be zoomed, panned and framed; areas can be resized. |
+| F8 | A speed chart shows the planned speeds in setup and the recorded speeds during a run, with collisions marked. |
+| F9 | Right-click menus offer the actions that fit the object under the cursor; the browser menu stays only where text can be copied or typed. |
 | N1 | Works in current desktop browsers; usable on a phone-sized screen. |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |
 | N3 | Identical parameters give identical runs (deterministic). |
