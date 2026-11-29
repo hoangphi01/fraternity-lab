@@ -125,6 +125,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F20 | A 2D sweep shows where EEBL helps: collisions avoided per cell, with intervals over seeds, without blocking the page. |
 | F21 | A recorded position log can be opened; its metrics, a derived model scenario and the recorded-vs-model comparison are shown; the file never leaves the browser. |
 | F22 | The timeline can be clicked or dragged to seek, forward and backward (the run is replayed; the result equals a fresh run to that time); ← steps back. |
+| F23 | A new version is detected without a hard refresh: a bar offers it; updating refetches every file past the cache and keeps the scenario; a hidden tab in setup updates by itself. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

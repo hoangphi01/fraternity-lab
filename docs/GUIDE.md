@@ -90,6 +90,12 @@ Before showing the tool (meeting, integration day):
 - Every result carries a stamp: `V2X Lab <version> · scenario <id> · dt <s> · <local time>` (Results, CSV, sweep CSV, log). The scenario id is a hash of the scenario with sorted keys.
 - Links and `.json` files store the version that made them; opening a link from another major.minor shows a warning.
 
-## 9. Publishing (GitHub Pages)
+## 9. Releasing
+
+1. Raise `TOOL_VERSION` in `js/version.js` (see section 8).
+2. Run `node tools/make-version.mjs`: it writes `version.json` with the version and every file the page loads. `test/version.test.mjs` fails if it was forgotten or a file is missing.
+3. Run all tests, commit, push. Open pages update by themselves (`js/updater.js`): GitHub Pages lets browsers cache each file for 10 minutes, so the updater refetches every listed file past the cache before it reloads.
+
+## 10. Publishing (GitHub Pages)
 
 The site is served from the `main` branch root. `.nojekyll` disables Jekyll processing, so files are served as they are.

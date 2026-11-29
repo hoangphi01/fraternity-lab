@@ -30,6 +30,8 @@ A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario D
 - **Stamps:** every result and export shows the tool version, a scenario id and the time step; links remember the version that made them and warn when it differs.
 - Keyboard: `Space` play/pause, `←` / `→` step back / forward, `R` reset, `A` add vehicle, `Shift+D` duplicate, `Delete` remove, `F` frame selected, `Home` frame all, `T` theme.
 
+- **Updates without a hard refresh:** the page checks `version.json` every 5 minutes and when the tab comes back; a bar offers the new version, which refetches every file past the browser cache and reloads with the scenario kept. A hidden tab in setup updates by itself.
+
 Desktop browsers only (mouse or trackpad, wide screen); phones get a notice.
 
 ## Run locally
@@ -76,6 +78,7 @@ js/ui/*.js               editors and widgets: viewport, outliner, properties, nu
                          floating panel, layout, download
 js/main.js               wiring: selection, run loop, keyboard, theme
 test/                    tests (Node.js)
+tools/make-version.mjs   writes version.json (version + file list) for the updater
 tools/style-audit.mjs    checks for broken layouts in a real browser engine (Playwright)
 docs/                    product, architecture, guide, style rules, lessons
 ```

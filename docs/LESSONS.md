@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a refresh that showed the old version
+- **What:** after a push, a normal refresh could still show the previous version; only Cmd+Shift+R helped.
+- **Why:** GitHub Pages sends `cache-control: max-age=600`, so the browser keeps every file for 10 minutes without asking; a reload can even mix old and new modules.
+- **Rule:** the updater refetches every file listed in `version.json` with `cache: 'reload'` before reloading; `version.json` itself is fetched with `no-store`.
+
+## 2026-11-29: a variable that lived only inside a try block
+- **What:** the update bar never appeared; the page reported "Can't find variable: updated".
+- **Why:** `const updated` was declared inside `try { }` and used after it, so the rest of the start-up code (including the updater) did not run.
+- **Rule:** declare what later code needs before the block; run the WebKit checks with page errors after every change to `main.js`.
+
 ## 2026-11-29: indentation made of spaces
 - **What:** in the self-check dialog, wrapped lines started at the left edge while their first line was indented, so the text looked ragged; numbers like `8.52651e-14` and "got 1, tolerance 0" were hard to read.
 - **Why:** the dialog showed plain text with `white-space: pre-wrap`, indented by spaces; spaces only indent the first line.

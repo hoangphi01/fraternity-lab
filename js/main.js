@@ -25,6 +25,7 @@ import { scenarioId } from './stamp.js';
 import { createConsole } from './ui/console.js';
 import { createSweepView } from './ui/sweepview.js';
 import { seekTo } from './seek.js';
+import { startUpdater, justUpdated } from './updater.js';
 import { createCommands } from './commands.js';
 
 
@@ -495,11 +496,12 @@ document.addEventListener('keydown', (e) => {
 
 initFloatPanel($('speed-box'));
 
+const updated = justUpdated(); // set when this load comes from the updater
 try {
   const fromLink = decodeHash(location.hash);
   if (fromLink) {
-    loadScenario(fromLink.scenario, `link (made with ${fromLink.tool ? `V2X Lab ${fromLink.tool}` : 'an older version'})`);
-    if (!sameMinor(fromLink.tool, TOOL_VERSION)) {
+    loadScenario(fromLink.scenario, updated ? `kept after the update to ${updated}` : `link (made with ${fromLink.tool ? `V2X Lab ${fromLink.tool}` : 'an older version'})`);
+    if (!updated && !sameMinor(fromLink.tool, TOOL_VERSION)) {
       openDialog({
         icon: 'triangle-alert',
         title: 'Link from another version',
@@ -539,6 +541,20 @@ try {
   };
   if (passed < checks.length) log.add(0, 'SIM', `self-check failed: ${checks.filter((c) => !c.ok).map((c) => c.name).join(', ')}`);
 }
+
+if (updated) log.add(0, 'SIM', `updated to V2X Lab ${updated}`);
+
+// new versions: a bar in the top bar; automatic when the tab is hidden and nothing is running
+startUpdater({
+  getLink: () => location.href.split('#')[0] + encodeHash(scenario),
+  canAutoUpdate: () => !sim.started,
+  onAvailable: (version, apply) => {
+    const bar = $('update-bar');
+    bar.textContent = `V2X Lab ${version} is available · Update`;
+    bar.hidden = false;
+    bar.onclick = apply;
+  },
+});
 
 // desktop tool: tell phone and tablet users once
 if (window.matchMedia('(max-width: 900px), (hover: none) and (pointer: coarse)').matches) {

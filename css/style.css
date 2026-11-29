@@ -105,6 +105,8 @@ svg.lucide { width: 16px; height: 16px; flex: none; }
 #topbar { height: 30px; flex: none; border-bottom: 1px solid var(--border); }
 #statusbar { height: 22px; flex: none; color: var(--muted); font-size: 11px; border-top: 1px solid var(--border); white-space: nowrap; overflow: hidden; }
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.update-bar { height: 22px; padding: 0 10px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.update-bar[hidden] { display: none; }
 .top-actions { margin-left: 16px; }
 #btn-examples { background: transparent; }
 #status { flex: none; font-variant-numeric: tabular-nums; }
