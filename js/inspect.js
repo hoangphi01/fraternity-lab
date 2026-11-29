@@ -31,9 +31,10 @@ export function vehicleFacts(sim, id) {
 
 // CAM in one line: measured sending rate and how many vehicles it currently hears (see the CAM tab).
 function camLine(sim, v) {
-  if (!v.equipped) return '—';
+  if (!v.equipped || !sim.started) return '—';
+  if (sim.scenario.cam === false) return 'off';
   const sent = camSenders(sim).find((s) => s.id === v.id);
-  if (!sent) return '—';
   const hears = camPairs(sim, { id: v.id }).filter((p) => p.to === v.id && p.status === 'receiving').length;
-  return `sends ${sent.rate === null ? '—' : `${sent.rate.toFixed(1)} Hz`} · hears ${hears}`;
+  const sends = v.sendsCam === false ? 'sends none' : sent?.rate ? `sends ${sent.rate.toFixed(1)} Hz` : 'sends —';
+  return `${sends} · hears ${hears}`;
 }

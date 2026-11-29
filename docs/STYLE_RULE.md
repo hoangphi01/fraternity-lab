@@ -96,6 +96,7 @@ The screen is split into areas, each with its own 28 px header (title left, area
 | viewport / properties | `box`, `sliders-horizontal` |
 | overlays: grid / links / range / labels / CAM / messages | `grid-3x3`, `spline`, `radar`, `tag`, `radio`, `mail` |
 | CAM tab | `radio` |
+| Properties tab V2X live | `activity` |
 | timeline / log | `clock`, `scroll-text` |
 | speed chart | `chart-line` |
 | examples / open / save / share | `book-open`, `folder-open`, `save`, `share-2` |

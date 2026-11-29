@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-29: a field that stayed locked
+- **What:** in 0.13.0, switching CAM Mode to "Fixed rate" left the Fixed rate field disabled until something else rebuilt Properties.
+- **Why:** Properties rebuilds only when its structure key changes, and the key listed the fields that enable others by hand (`profile`, `brakeEvent`); the new `enabledBy: 'camMode=fixed'` was not in it.
+- **Rule:** the key is derived from the schema: every field named in an `enabledBy` or `disabledBy` of the current tab is part of it. A WebKit check switches a choice and expects the dependent field to change at once.
+
 ## 2026-11-29: expected values written from memory of the standard
 - **What:** two CAM test expectations were wrong while the code was right: after a speed trigger at 0.1 s the test expected no CAM until 1 s, but clause 6.1.3 keeps T_GenCam = 0.1 s for N_GenCam = 3 more CAMs (0.2, 0.3, 0.4 s); and a test asked for the CAMs of t = 0 before any step had run (they are made by the first step).
 - **Why:** the expectations followed a rough idea of the rule ("1 Hz when nothing changes") and of the loop, not the clause text and the step semantics.

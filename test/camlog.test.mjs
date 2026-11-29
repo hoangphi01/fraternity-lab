@@ -4,7 +4,7 @@ const base = new URL('../js/', import.meta.url).href;
 const { Simulation } = await import(base + 'sim.js');
 const { EventLog } = await import(base + 'log.js');
 const { EXAMPLES } = await import(base + 'examples.js');
-const { camLines, camPairs, camSenders } = await import(base + 'camlog.js');
+const { camLines, camPairs, camSenders, liveStatus } = await import(base + 'camlog.js');
 
 const ex = () => structuredClone(EXAMPLES.find((e) => e.name.startsWith('EEBL: emergency brake')).scenario);
 const runTo = (sc, t) => { const s = new Simulation(sc, new EventLog()); while (!s.finished && s.time < t - 1e-9) s.step(); return s; };
@@ -55,4 +55,24 @@ sc = ex(); sc.loss = 0;
 sim = runTo(sc, 1.0);
 const silent = camPairs(sim, {}, 2.3).find((r) => r.to === 2 && r.from === 1); // asked as if it were 2.3 s
 assert.equal(silent.status, 'silent 1.3 s');
+// live status of one vehicle (Properties > V2X live)
+const text = (lines) => lines.map((l) => l.text);
+sim = runTo(ex(), 1.0);
+let live = text(liveStatus(sim, 2));
+assert.equal(live[0], 'TX  CAM 4.0 Hz · 5 sent · last 0.00 s ago (position: moved > 4 m)');
+assert.ok(live.includes('RX  ← V1  4.0 Hz · last 0.00 s ago · 22.0 m · 0 lost'));
+assert.ok(live.includes('RX  ← V5  4.0 Hz · last 0.00 s ago · 66.0 m · 0 lost'));
+assert.equal(live.at(-1), 'DENM  1/1 from V1 (ACTIVE)');
+// silence is marked
+const silentLine = liveStatus(sim, 2, 2.3).find((l) => l.text.startsWith('RX  ← V1'));
+assert.equal(silentLine.text, 'RX  ← V1  silent 1.3 s · 5 received · 0 lost');
+assert.equal(silentLine.tone, 'danger');
+// before the run, without V2X, with CAM off
+assert.deepEqual(text(liveStatus(new Simulation(ex(), new EventLog()), 2)), ['Setup: run the simulation to see the live V2X traffic.']);
+sc = ex(); sc.vehicles[1].equipped = false;
+assert.deepEqual(text(liveStatus(runTo(sc, 0.5), 2)), ['No V2X: this vehicle is not equipped.']);
+sc = ex(); sc.cam = false;
+assert.equal(text(liveStatus(runTo(sc, 0.5), 2))[0], 'CAM off for the scenario');
+sc = ex(); sc.vehicles[1].sendsCam = false;
+assert.equal(text(liveStatus(runTo(sc, 0.5), 2))[0], 'TX  CAM off for this vehicle (it still receives)');
 console.log('all camlog tests passed');

@@ -86,3 +86,38 @@ export function camSenders(sim) {
     return { id: s.id, sent: s.count, rate: rate === null ? null : Number(rate.toFixed(1)), why: CAM_WHY[tx.c.why[s.lastTx]], last: tx.c.t[s.lastTx] };
   });
 }
+
+// Live V2X status of one vehicle, as lines { text, tone: 'ok' | 'muted' | 'danger' } (Properties > V2X live):
+// what it sends, from whom it hears CAMs (and who went silent), which DENMs it holds.
+export function liveStatus(sim, id, now = sim.time) {
+  const v = sim.vehicles.find((o) => o.id === id);
+  if (!v) return [];
+  if (!sim.started) return [{ text: 'Setup: run the simulation to see the live V2X traffic.', tone: 'muted' }];
+  if (!v.equipped) return [{ text: 'No V2X: this vehicle is not equipped.', tone: 'muted' }];
+  const lines = [];
+  const rate = (r) => (r === null ? '—' : `${r.toFixed(1)} Hz`);
+  if (sim.scenario.cam === false) lines.push({ text: 'CAM off for the scenario', tone: 'muted' });
+  else {
+    if (v.sendsCam === false) lines.push({ text: 'TX  CAM off for this vehicle (it still receives)', tone: 'muted' });
+    else {
+      const s = camSenders(sim).find((o) => o.id === id);
+      lines.push(s
+        ? { text: `TX  CAM ${rate(s.rate)} · ${s.sent} sent · last ${(now - s.last).toFixed(2)} s ago (${WHY_TEXT[s.why]})`, tone: 'ok' }
+        : { text: 'TX  no CAM yet', tone: 'muted' });
+    }
+    const xOf = (vid) => sim.vehicles.find((o) => o.id === vid)?.x;
+    const heard = camPairs(sim, { id }, now).filter((p) => p.to === id);
+    if (!heard.length) lines.push({ text: 'RX  no CAM received', tone: 'muted' });
+    for (const p of heard) {
+      const head = `RX  ← V${p.from}  `;
+      if (p.status === 'receiving') {
+        lines.push({ text: `${head}${rate(p.rate)} · last ${(now - p.last).toFixed(2)} s ago · ${Math.abs(xOf(p.from) - v.x).toFixed(1)} m · ${p.lost} lost`, tone: 'ok' });
+      } else {
+        lines.push({ text: `${head}${p.status} · ${p.received} received · ${p.lost} lost`, tone: 'danger' });
+      }
+    }
+  }
+  const denms = [...(v.denmTable?.values() ?? [])].map((e) => `${e.actionId} from V${e.actionId.split('/')[0]} (${e.state})`);
+  lines.push(denms.length ? { text: `DENM  ${denms.join(' · ')}`, tone: 'ok' } : { text: 'DENM  none received', tone: 'muted' });
+  return lines;
+}

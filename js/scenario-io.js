@@ -27,6 +27,7 @@ function validate(raw) {
   const out = {};
   for (const p of PARAMS.filter((q) => q.target === 'scenario')) {
     if (p.type === 'choice') out[p.key] = p.options.some(([k]) => k === raw[p.key]) ? raw[p.key] : SCENARIO_DEFAULTS[p.key];
+    else if (p.type === 'toggle') out[p.key] = typeof raw[p.key] === 'boolean' ? raw[p.key] : SCENARIO_DEFAULTS[p.key];
     else out[p.key] = normalize(num(raw[p.key], d[p.key]), range(p, out));
   }
 
@@ -44,6 +45,7 @@ function validate(raw) {
     v.x = num(r.x, 0);
     for (const p of PARAMS.filter((q) => q.target === 'vehicle' && q.type !== 'points')) {
       if (p.type === 'toggle') v[p.key] = typeof r[p.key] === 'boolean' ? r[p.key] : DRIVER_DEFAULTS[p.key];
+      else if (p.type === 'choice') v[p.key] = p.options.some(([k]) => k === r[p.key]) ? r[p.key] : DRIVER_DEFAULTS[p.key];
       else v[p.key] = normalize(v[p.key] ?? num(r[p.key], DRIVER_DEFAULTS[p.key]), range(p, out));
     }
     const profile = validProfile(r.profile, out);

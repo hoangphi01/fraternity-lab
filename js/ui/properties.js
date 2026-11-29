@@ -6,9 +6,11 @@ const TABS = [
   { id: 'scenario', icon: 'settings-2', title: 'Scenario' },
   { id: 'vehicle', icon: 'car', title: 'Vehicle' },
   { id: 'channel', icon: 'radio', title: 'Channel' },
+  { id: 'live', icon: 'activity', title: 'V2X live' },
 ];
+const PER_VEHICLE = new Set(['vehicle', 'live']); // tabs about the selected vehicle
 
-export function createProperties(root, { params, getTarget, getScenario, isLocked, onChange }) {
+export function createProperties(root, { params, getTarget, getScenario, isLocked, onChange, getLive }) {
   let tab = 'scenario';
   let builtKey = null;
   const collapsed = new Set();
@@ -37,13 +39,21 @@ export function createProperties(root, { params, getTarget, getScenario, isLocke
     const title = document.createElement('div');
     title.className = 'prop-title';
     const vehicle = getTarget('vehicle');
-    title.textContent = tab === 'vehicle' ? (vehicle ? `Vehicle V${vehicle.id}` : 'Vehicle') : TABS.find((t) => t.id === tab).title;
+    const name = TABS.find((t) => t.id === tab).title;
+    title.textContent = tab === 'vehicle' ? (vehicle ? `Vehicle V${vehicle.id}` : 'Vehicle') : PER_VEHICLE.has(tab) && vehicle ? `${name} · V${vehicle.id}` : name;
     body.appendChild(title);
 
     const list = params.filter((p) => p.tab === tab);
-    if (tab === 'vehicle' && !vehicle) {
+    if (PER_VEHICLE.has(tab) && !vehicle) {
       body.insertAdjacentHTML('beforeend', '<p class="hint">Select a vehicle in the viewport or the outliner.</p>');
       return;
+    }
+    if (tab === 'live') {
+      liveBox = document.createElement('div');
+      liveBox.className = 'live-box';
+      liveText = null;
+      body.appendChild(liveBox);
+      updateLive();
     }
 
     const panels = [...new Set(list.map((p) => p.panel))];
@@ -124,16 +134,41 @@ export function createProperties(root, { params, getTarget, getScenario, isLocke
     }
   }
 
+  // Live lines of the selected vehicle (tab V2X live): refreshed on every sync, rebuilt only when they change.
+  let liveBox = null;
+  let liveText = null;
+  function updateLive() {
+    const v = getTarget('vehicle');
+    if (!liveBox || !v || !getLive) return;
+    const lines = getLive(v);
+    const text = lines.map((l) => `${l.tone}:${l.text}`).join('\n');
+    if (text === liveText) return;
+    liveText = text;
+    liveBox.replaceChildren(...lines.map((l) => {
+      const d = document.createElement('div');
+      d.className = `live-line ${l.tone}`;
+      d.textContent = l.text;
+      return d;
+    }));
+  }
+
   // Rebuild only when the structure changes (not every animation frame, and not while a field is dragged).
   function sync() {
     const v = getTarget('vehicle');
-    // fields that enable or disable other fields are part of the structure
-    const key = [tab, v ? v.id : '-', isLocked(), tab === 'vehicle' ? getScenario().roadLength : '', v?.profile?.length ?? 0, v?.brakeEvent].join('|');
+    // the values that enable or disable other fields of this tab are part of the structure
+    const deps = params.filter((p) => p.tab === tab && (p.enabledBy || p.disabledBy)).map((p) => {
+      const o = getTarget(p.target);
+      const val = o?.[(p.enabledBy || p.disabledBy).split('=')[0]];
+      return Array.isArray(val) ? val.length : String(val);
+    });
+    const key = [tab, v ? v.id : '-', isLocked(), tab === 'vehicle' ? getScenario().roadLength : '', ...deps].join('|');
     for (const b of tabsEl.children) b.classList.toggle('active', b.dataset.tab === tab);
-    if (key === builtKey) return;
-    builtKey = key;
-    build();
-    lucide.createIcons();
+    if (key !== builtKey) {
+      builtKey = key;
+      build();
+      lucide.createIcons();
+    }
+    if (tab === 'live') updateLive();
   }
 
   // Values changed from outside (e.g. a vehicle dragged in the viewport): rebuild once.

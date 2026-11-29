@@ -68,4 +68,23 @@ for (const ex of EXAMPLES) {
   assert.ok(['hand', 'regression'].includes(ex.expect.check), `${ex.name}: say where the expected values come from`);
 }
 
+// CAM settings survive a file or a link: scenario toggle, per-vehicle toggle, override and rate;
+// unknown values fall back to the defaults
+{
+  const c = structuredClone(EXAMPLES[0].scenario);
+  c.cam = false;
+  c.vehicles[0].sendsCam = false;
+  c.vehicles[1].camMode = 'fixed';
+  c.vehicles[1].camRate = 5;
+  const back = io.parseScenario(io.serializeScenario(c));
+  assert.equal(back.cam, false);
+  assert.equal(back.vehicles[0].sendsCam, false);
+  assert.equal(back.vehicles[1].camMode, 'fixed');
+  assert.equal(back.vehicles[1].camRate, 5);
+  const odd = io.parseScenario(JSON.stringify({ ...c, cam: 'yes', vehicles: [{ ...c.vehicles[1], camMode: 'loud', camRate: 99 }] }));
+  assert.equal(odd.cam, true);
+  assert.equal(odd.vehicles[0].camMode, 'default');
+  assert.equal(odd.vehicles[0].camRate, 10);
+}
+
 console.log('all io tests passed');

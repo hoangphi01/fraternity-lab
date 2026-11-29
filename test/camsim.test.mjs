@@ -66,4 +66,28 @@ assert.equal(denm(a), denm(b));
 sim = runTo(ex(), 9);
 const v1 = sentBy(sim, 1).filter(([t]) => t >= 6);
 assert.deepEqual(v1.map(([, w]) => w), v1.map(() => 'time'));
+// CAM off for the scenario: nothing sent or received
+sc = ex(); sc.cam = false;
+sim = runTo(sc, 1.0);
+assert.equal(sim.cam.tx.n, 0);
+assert.equal(sim.cam.rx.n, 0);
+
+// one vehicle does not send CAMs (Sends CAM off) but still receives them
+sc = ex(); sc.vehicles[2].sendsCam = false;
+sim = runTo(sc, 1.0);
+assert.equal(sentBy(sim, 3).length, 0);
+assert.equal(rxOf(sim, firstOf(sim, 1)).includes(3), true);
+
+// per-vehicle override: V1 at a fixed 10 Hz, the others by ETSI 6.1.3 (4 Hz at 20 m/s);
+// the records stay in time order (the viewport searches them by time)
+sc = ex(); sc.vehicles[0].camMode = 'fixed'; sc.vehicles[0].camRate = 10;
+sim = runTo(sc, 1.0);
+assert.equal(sentBy(sim, 1).length, 11);
+assert.deepEqual(sentBy(sim, 2).map(([t]) => t), [0, 0.25, 0.5, 0.75, 1]);
+for (let i = 1; i < sim.cam.tx.n; i++) assert.ok(sim.cam.tx.c.t[i] >= sim.cam.tx.c.t[i - 1]);
+// 'default' follows the scenario
+sc = ex(); sc.camMode = 'fixed'; sc.camRate = 5; sc.vehicles[1].camMode = 'etsi';
+sim = runTo(sc, 1.0);
+assert.equal(sentBy(sim, 1).length, 6);
+assert.equal(sentBy(sim, 2).length, 5);
 console.log('all camsim tests passed');

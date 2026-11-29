@@ -203,6 +203,13 @@ svg.lucide { width: 16px; height: 16px; flex: none; }
 .verdict.good { color: var(--accent); }
 #results .stamp { margin: 0 0 8px; color: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
 
+/* ---------- V2X live (Properties): like the command window ---------- */
+.live-box { margin: 0 0 10px; padding: 6px 8px; border-radius: 6px; background: var(--field); font: 11px/1.6 ui-monospace, Menlo, monospace; user-select: text; }
+.live-line { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 4ch; text-indent: -4ch; }
+.live-line.ok { color: var(--text); }
+.live-line.muted { color: var(--muted); }
+.live-line.danger { color: var(--danger); }
+
 /* ---------- CAM monitor ---------- */
 #cam { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .cam-bar { display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-bottom: 1px solid var(--border); background: var(--header); }

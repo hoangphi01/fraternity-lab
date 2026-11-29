@@ -27,7 +27,7 @@ import { scenarioId } from './stamp.js';
 import { createConsole } from './ui/console.js';
 import { createSweepView } from './ui/sweepview.js';
 import { createCamView } from './ui/camview.js';
-import { camLines } from './camlog.js';
+import { camLines, liveStatus } from './camlog.js';
 import { seekTo } from './seek.js';
 import { exportFigure } from './ui/export.js';
 import { startUpdater, justUpdated } from './updater.js';
@@ -96,6 +96,7 @@ const properties = createProperties($('properties'), {
   getTarget: (t) => (t === 'scenario' ? scenario : selectedVehicle()),
   getScenario: () => scenario,
   isLocked: locked,
+  getLive: (v) => liveStatus(sim, v.id),
   onChange(p, value) {
     const obj = p.target === 'scenario' ? scenario : selectedVehicle();
     if (Array.isArray(value) && value.length === 0) delete obj[p.key];
@@ -142,7 +143,7 @@ function select(id) {
     properties.setTab('scenario');
   } else {
     selectedId = id;
-    if (id !== null) properties.setTab('vehicle');
+    if (id !== null && properties.tab !== 'live') properties.setTab('vehicle'); // V2X live stays on the new vehicle
   }
   refresh();
 }
