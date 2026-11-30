@@ -116,7 +116,7 @@ export function scenarioFromRecording(rec, { hardBrake = SCENARIO_DEFAULTS.hardB
   if (k0 < 0) k0 = 0;
   const offset = H.t[k0];
   const shift = Math.min(...rec.ids.map((id) => H.x[id][k0]));
-  const road = Math.min(5000, Math.ceil(rec.sim.scenario.roadLength - shift + 50));
+  const road = Math.min(5000, Math.ceil((rec.sim.scenario.roadLength - shift + 50) / 10) * 10); // on the 10 m step of the Length field
   const vehicles = rec.ids.map((id) => {
     const xs = H.x[id].map((x) => x - shift);
     const vs = H.v[id];

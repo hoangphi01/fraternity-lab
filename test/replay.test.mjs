@@ -71,4 +71,10 @@ assert.ok(Math.abs(cmp.recorded.firstContactAt - cmp.model.firstCollisionAt) < 0
   assert.ok(scenario.vehicles[0].profile?.length > 0);
 }
 
+// the derived scenario survives a save and load unchanged (values on the steps of their fields)
+{
+  const io = await import(base + 'scenario-io.js');
+  assert.equal(sc.roadLength % 10, 0);
+  assert.deepEqual(io.parseScenario(io.serializeScenario(sc)), sc);
+}
 console.log('all replay tests passed');

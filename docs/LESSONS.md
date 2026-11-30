@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-30: a derived value off the field's step
+- **What:** a scenario derived from a recorded log had a road of 2081 m; saved and opened again it became 2080 m (the Length field has a 10 m step), so the file did not give back the same scenario.
+- **Rule:** values computed by the tool are put on the step of their field (rounded up where shorter would cut the run); a test saves and loads every derived scenario and expects it unchanged.
+
 ## 2026-11-29: "the vehicle ahead" computed in two places
 - **What:** with two lanes the core was right, but Results showed a min gap of −4.6 m: the metrics module paired vehicles by position only, so a car passing in the next lane looked like an overlap.
 - **Why:** the rule "vehicle ahead" lived in the core and again in `metrics.js`; adding lanes changed only the first copy. The example test (`io.test`) caught it.
