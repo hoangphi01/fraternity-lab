@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-30: a card over the handles it should leave free
+- **What:** the vehicle card sat just above the vehicle and covered the speed-profile points (draggable diamonds and their labels) on the band above the road.
+- **Why:** the card was placed against the vehicle rectangle only; the bands drawn around the road (profile points above, vehicle labels below) were not part of it. Tested with scenarios without profiles.
+- **Rule:** a floating card keeps clear of every band of the road (`rectOf` includes them); check it with a scenario that has speed profiles (a recording).
+
 ## 2026-11-30: an error that did not name the file
 - **What:** a user picked a .csv next to a scenario .json and got "Not a position log: the first line must be …", without the file name or what to do.
 - **Rule:** a file error names the file, says what was found (the first line) and what was expected, and how to open the other kind of file (a scenario is a .json).

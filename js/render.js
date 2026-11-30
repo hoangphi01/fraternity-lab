@@ -418,13 +418,19 @@ export function createRenderer(canvas) {
     return Math.abs(sx - e.x) <= 6 && sy >= e.y0 - 4 && sy <= e.y1 + 4;
   }
 
-  // The vehicle on screen (canvas pixels), or null when it is not visible.
+  // Where a card about a vehicle must not go (canvas pixels): the vehicle, widened up to the band of the
+  // speed-profile points and their labels above the road, and down to the vehicle labels below it.
+  // null when the vehicle is not visible.
+  const PROFILE_BAND = 44; // px above the road: points at 22 px, their labels up to about 43 px
+  const LABEL_BAND = 36;   // px below the road: two rows of vehicle labels
   function rectOf(sim, view, id) {
     use(sim);
     const v = sim.vehicles.find((o) => o.id === id);
     if (!v) return null;
     const r = vehicleRect(view, v);
-    return r.x1 < 0 || r.x0 > w || r.y1 < 0 || r.y0 > h ? null : r;
+    if (r.x1 < 0 || r.x0 > w || r.y1 < 0 || r.y0 > h) return null;
+    const [, cy] = S(view, 0, 0);
+    return { x0: r.x0, x1: r.x1, y0: Math.min(r.y0, cy - roadHalf(view) - PROFILE_BAND), y1: Math.max(r.y1, cy + roadHalf(view) + LABEL_BAND) };
   }
 
   // The lane under the screen height sy (nearest lane when outside the road).
