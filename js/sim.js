@@ -35,7 +35,7 @@ export function newVehicle(fields) {
 }
 
 export const SCENARIO_DEFAULTS = {
-  lanes: 1, mode: 'none', hardBrake: 4, sensorRange: 150, latency: 0, jitter: 0, loss: 0, seed: 1,
+  lanes: 1, mode: 'none', hardBrake: 6, sensorRange: 150, latency: 0, jitter: 0, loss: 0, seed: 1,
   denmValidity: 600, repetitionInterval: 0, repetitionDuration: 0,
   cam: true, camMode: 'etsi', camCheck: 0.05, camRate: 10,
   posErrorLon: 0, posErrorLat: 0, speedError: 0,
@@ -67,7 +67,8 @@ export const PARAMS = [
   { target: 'scenario', tab: 'scenario', panel: 'Drivers', key: 'hardBrake', label: 'Hard braking from', unit: 'm/s²', min: 1, max: 10, step: 0.5,
     note: 'Model parameters. A vehicle braking at least this hard is seen by the driver behind (brake lights) and, '
       + 'if equipped, sends an EEBL warning to equipped vehicles behind it within range D. The ETSI trigger condition '
-      + 'for EEBL (TS 101 539-1, clause 6.3.4) is not used here.' },
+      + 'for EEBL (TS 101 539-1, clause 6.3.4) is not used here. Default 6 m/s²; set the threshold of the implementation '
+      + 'you compare with.' },
   { target: 'scenario', tab: 'scenario', panel: 'Drivers', key: 'sensorRange', label: 'Sensor range', unit: 'm', min: 5, max: 500, step: 5,
     note: 'Model parameter: a driver sees the brake lights of the vehicle ahead (or a crashed vehicle) when the gap is at most this distance.' },
   { target: 'scenario', tab: 'channel', panel: 'DENM (TS 103 831)', key: 'denmValidity', label: 'validityDuration', unit: 's', min: 1, max: 86400, step: 1 },

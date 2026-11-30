@@ -30,7 +30,7 @@ near(sim.vehicles[0].x, 100 + 1 + 0.298142, 1e-6, 'stop inside the ramp');
 
 // hard braking (DENM, brake lights) starts when the deceleration reaches hardBrake (4 m/s²): 1 + 4 / 10 = 1.4 s
 const pair = (fields) => ({
-  roadLength: 1000, timeStep: 0.05, range: 300, ...SCENARIO_DEFAULTS, mode: 'eebl',
+  roadLength: 1000, timeStep: 0.05, range: 300, ...SCENARIO_DEFAULTS, mode: 'eebl', hardBrake: 4, // threshold of these hand values
   vehicles: [
     newVehicle({ id: 1, x: 300, brakeEvent: true, brakeAt: 1, ...fields }),
     newVehicle({ id: 2, x: 250 }),
