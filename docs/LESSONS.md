@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what happened, why, and the rule we keep from it.
 
+## 2026-11-30: an error that did not name the file
+- **What:** a user picked a .csv next to a scenario .json and got "Not a position log: the first line must be …", without the file name or what to do.
+- **Rule:** a file error names the file, says what was found (the first line) and what was expected, and how to open the other kind of file (a scenario is a .json).
+
+## 2026-11-30: a description written from an impression
+- **What:** the description of a scenario derived from a recording first said that "the followers did not react"; the recorded speeds show that one follower slowed from 29 to 16 m/s and then drove on.
+- **Rule:** every sentence of a description or report about a run is checked against the recorded data (speeds and positions at the times named) before it is written.
+
 ## 2026-11-30: a derived value off the field's step
 - **What:** a scenario derived from a recorded log had a road of 2081 m; saved and opened again it became 2080 m (the Length field has a 10 m step), so the file did not give back the same scenario.
 - **Rule:** values computed by the tool are put on the step of their field (rounded up where shorter would cut the run); a test saves and loads every derived scenario and expects it unchanged.

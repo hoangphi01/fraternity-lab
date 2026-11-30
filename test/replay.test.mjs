@@ -77,4 +77,7 @@ assert.ok(Math.abs(cmp.recorded.firstContactAt - cmp.model.firstCollisionAt) < 0
   assert.equal(sc.roadLength % 10, 0);
   assert.deepEqual(io.parseScenario(io.serializeScenario(sc)), sc);
 }
+// errors say what the file is: an export of this tool, or another CSV
+assert.throws(() => parsePositionsCSV('# V2X Lab 0.19.1 · scenario 1a2b3c4d · dt 0.05 s\nt,x1,v1\n0,10,20\n'), /export of V2X Lab .*not a position log/);
+assert.throws(() => parsePositionsCSV('Message Type,Field\nCAM,speed\n'), /first line is "Message Type,Field".*must be "host_timestamp,ros_domain_id,x,y,z"/);
 console.log('all replay tests passed');

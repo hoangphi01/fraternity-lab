@@ -100,4 +100,15 @@ for (const ex of EXAMPLES) {
   assert.equal(io.parseScenario(JSON.stringify({ ...c, vehicles: [{ id: 1, x: 10, length: 99 }] })).vehicles[0].length, 20);
 }
 
+// an optional description (plain text) is kept by files and links; other types are dropped; long text is cut
+{
+  const c = structuredClone(EXAMPLES[0].scenario);
+  c.description = 'Three vehicles from a recorded run.\nSecond line.';
+  assert.equal(io.parseScenario(io.serializeScenario(c)).description, c.description);
+  assert.equal(io.decodeHash(io.encodeHash(c)).scenario.description, c.description);
+  assert.equal('description' in io.parseScenario(JSON.stringify({ ...c, description: 42 })), false);
+  assert.equal(io.parseScenario(JSON.stringify({ ...c, description: 'x'.repeat(5000) })).description.length, 2000);
+  assert.equal('description' in io.parseScenario(io.serializeScenario(EXAMPLES[0].scenario)), false);
+}
+
 console.log('all io tests passed');

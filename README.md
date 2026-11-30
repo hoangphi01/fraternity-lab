@@ -10,7 +10,7 @@ It runs entirely in the browser (static files, no server, no build step) and is 
 
 A small lab for experiments, in the spirit of a mini MATLAB / Driving Scenario Designer:
 
-- **Scenarios:** examples to load in one click; open and save `.json` files; **share a link** that contains the whole scenario (nothing is uploaded).
+- **Scenarios:** examples to load in one click; open and save `.json` files (with an optional plain-text `description`, shown in the log and at the top of Properties → Scenario); **share a link** that contains the whole scenario (nothing is uploaded).
 - **Editor:** resizable areas (tools, viewport, outliner, properties, timeline, status bar); light, dark or automatic theme.
 - **Viewport:** top view of a straight road with a grid; zoom, pan, frame; drag vehicles, speed-profile points and the end of the road (road length; also Properties → Scenario → Road, or `set(roadLength, 800)`); right-click menus.
 - **Measurement error (model):** Gaussian errors (σ along, σ across, σ speed) on what a vehicle reports: the DENM event position and the CAM position and speed. Across the road the error can put the event into another lane: a warning for the own lane is missed, or a vehicle in another lane brakes for nothing (false alarm). Results, Compare and the 1D sweep count missed warnings and false alarms. The values are model parameters, not values of a standard.

@@ -14,7 +14,11 @@ const MOVING_SPEED = 5; // m/s: the model scenario starts when every vehicle dri
 
 export function parsePositionsCSV(text) {
   const lines = text.trim().split(/\r?\n/);
-  if (lines[0].trim() !== HEADER) throw new Error(`Not a position log: the first line must be "${HEADER}".`);
+  const first = lines[0].replace(/^\uFEFF/, '').trim();
+  if (first !== HEADER) {
+    if (first.startsWith('# V2X Lab')) throw new Error('This file is an export of V2X Lab (run data or a sweep), not a position log of the simulator.');
+    throw new Error(`Not a position log: its first line is "${first.slice(0, 60)}", but it must be "${HEADER}".`);
+  }
   // timestamps are Unix seconds (about 1.8e9): keep them relative to the first row, adding the whole
   // seconds and the fraction separately, so that differences keep sub-microsecond precision
   const tracks = {};

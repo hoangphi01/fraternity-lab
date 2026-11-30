@@ -380,10 +380,12 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ref
 // Replace the setup with another scenario (already validated) and frame it.
 function loadScenario(next, source) {
   if (playing) pause();
+  delete scenario.description; // not kept from the previous scenario
   Object.assign(scenario, structuredClone(next));
   selectedId = null;
   properties.setTab('scenario');
   log.add(0, 'SIM', `scenario loaded: ${source}`);
+  if (scenario.description) log.add(0, 'SIM', scenario.description.replace(/\s*\n\s*/g, ' '));
   applySetup();
   properties.invalidate();
   viewport.frameAll();
@@ -413,7 +415,14 @@ $('file-open').onchange = async (e) => {
     if (/\.csv$/i.test(file.name)) importRecording(await file.text(), file.name);
     else loadScenario(parseScenario(await file.text()), `file ${file.name}`);
   } catch (err) {
-    showError('Cannot open the file', err);
+    const csv = /\.csv$/i.test(file.name);
+    openDialog({
+      icon: 'triangle-alert',
+      title: `Cannot open ${file.name}`,
+      text: csv
+        ? `${err.message}\n\nA .csv file is read as a recorded position log of the simulator. To open a saved scenario, choose its .json file.`
+        : `${err.message}\n\nA .json file is read as a scenario saved by V2X Lab; a recorded position log is a .csv file.`,
+    });
   }
 };
 

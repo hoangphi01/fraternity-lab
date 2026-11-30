@@ -136,6 +136,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F31 | Vehicle length and width are set per vehicle (gaps, collisions, drawing); files and links keep them. |
 | F32 | 1–4 lanes; neighbours, collisions, brake lights and metrics per lane; EEBL relevance by the lane of the event position; drag a vehicle to another lane. |
 | F33 | Measurement error model on reported positions and speeds (DENM, CAM), own random sequences; missed warnings and false alarms counted in Results, Compare and the 1D sweep. |
+| F34 | A scenario file can carry a plain-text description, shown when it is opened; file errors name the file and say which kind of file was expected. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

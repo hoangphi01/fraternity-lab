@@ -11,6 +11,8 @@ const VERSION = 1;
 const num = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const range = (p, scenario) => ({ min: p.min, max: typeof p.max === 'string' ? scenario[p.max] : p.max, step: p.step });
 
+const MAX_DESCRIPTION = 2000; // characters
+
 export function serializeScenario(scenario) {
   return JSON.stringify({ format: FORMAT, version: VERSION, tool: TOOL_VERSION, scenario }, null, 2) + '\n';
 }
@@ -52,6 +54,8 @@ function validate(raw) {
     if (profile.length) v.profile = profile;
     return v;
   });
+  // optional plain-text description (shown when the scenario is opened)
+  if (typeof raw.description === 'string' && raw.description.trim()) out.description = raw.description.slice(0, MAX_DESCRIPTION);
   return out;
 }
 

@@ -42,6 +42,13 @@ export function createProperties(root, { params, getTarget, getScenario, isLocke
     const name = TABS.find((t) => t.id === tab).title;
     title.textContent = tab === 'vehicle' ? (vehicle ? `Vehicle V${vehicle.id}` : 'Vehicle') : PER_VEHICLE.has(tab) && vehicle ? `${name} · V${vehicle.id}` : name;
     body.appendChild(title);
+    const about = getScenario().description;
+    if (tab === 'scenario' && about) {
+      const d = document.createElement('p');
+      d.className = 'hint prop-about';
+      d.textContent = about;
+      body.appendChild(d);
+    }
 
     const list = params.filter((p) => p.tab === tab);
     if (PER_VEHICLE.has(tab) && !vehicle) {
