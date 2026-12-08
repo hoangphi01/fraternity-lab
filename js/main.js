@@ -27,6 +27,7 @@ import { scenarioId } from './stamp.js';
 import { createConsole } from './ui/console.js';
 import { createSweepView } from './ui/sweepview.js';
 import { createCamView } from './ui/camview.js';
+import { createStationView } from './ui/stationview.js';
 import { camLines, liveStatus } from './camlog.js';
 import { seekTo } from './seek.js';
 import { exportFigure } from './ui/export.js';
@@ -176,6 +177,7 @@ function refresh() {
   if (!$('results').hidden) results.render();
   if (!$('sweep').hidden) sweepView.sync();
   if (!$('cam').hidden) camView.sync();
+  if (!$('station').hidden) stationView.sync();
 }
 
 function setIcon(button, name) {
@@ -320,6 +322,8 @@ for (const t of document.querySelectorAll('.tab')) {
       o.classList.toggle('active', o === t);
       $(o.dataset.view).hidden = o !== t;
     }
+    // the station view needs room for its blocks and time strip: grow the bottom area if it is smaller (not saved)
+    if (t.dataset.view === 'station' && $('bottom').offsetHeight < 300) $('bottom').style.height = '300px';
     refresh();
     if (t.dataset.view === 'console') con.focus();
   };
@@ -485,6 +489,8 @@ const camView = createCamView($('cam'), {
   getWall0: runWall0,
   onExport: (id) => downloadText(`v2x-lab-cam-${fileStamp()}.txt`, withStamp(`${camLines(sim, { id, wall0: runWall0() }).join('\n')}\n`, sim.scenario)),
 });
+
+const stationView = createStationView($('station'), { getSim: () => sim, getSelected: () => selectedId });
 
 const sweepView = createSweepView($('sweep'), {
   getScenario: () => scenario,

@@ -63,7 +63,7 @@ for (const [vw, vh] of [[1024, 700], [1280, 800], [1440, 900], [1920, 1080]]) {
       await p.waitForTimeout(100);
       for (const r of await p.evaluate(CHECK)) add(r.slice(0, 2).join(' | '), where);
       // other tabs and widgets
-      for (const view of ['results', 'console', 'sweep']) {
+      for (const view of ['results', 'console', 'sweep', 'station']) { // station last: it grows the bottom area
         if (view === 'results') { await p.keyboard.press('ArrowRight'); }
         await p.click(`.tab[data-view="${view}"]`); await p.waitForTimeout(120);
         for (const r of await p.evaluate(CHECK)) add(r.slice(0, 2).join(' | '), where + ' ' + view);

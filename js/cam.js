@@ -23,6 +23,7 @@ export function createCamGenerator({ mode = 'etsi', check = 0.05, rate = 10 } = 
   let n = 0;                 // consecutive CAMs of condition 2 since the last one of condition 1
 
   return {
+    period, // s, between two checks (T_CheckCamGen, or 1 / rate for the fixed-rate model)
     // the check instants k·period inside (t0, t1] (the T_CheckCamGen timer restarts after each check, C.2.4)
     checkTimes(t0, t1) {
       const out = [];
@@ -48,6 +49,19 @@ export function createCamGenerator({ mode = 'etsi', check = 0.05, rate = 10 } = 
       return null;
     },
   };
+}
+
+// ITS station model of the sender (model parameters, not from a standard). EN 302 637-2 v1.4.1 places the
+// CA basic service between the data provisioning facilities, e.g. POTI for position and time (5.1, 5.3.2),
+// and the networking & transport layer, to which it hands each CAM (5.3.3); it does not say how often an
+// implementation samples the position or when it hands a CAM over. Rate 0 and interval 0 mean "at once".
+// The time of the newest position sample at t, with samples at k / rate (Hz).
+export function sampleTime(t, rate) {
+  return rate > 0 ? Math.floor(t * rate + EPS) / rate : t;
+}
+// The hand-over time of a CAM generated at t, at the next multiple of the interval (s).
+export function handoverTime(t, interval) {
+  return interval > 0 ? Math.ceil(t / interval - EPS) * interval : t;
 }
 
 // Why a CAM was generated, stored as a small number in the records.
@@ -84,8 +98,12 @@ export function rateOf(recent) {
 
 // Records of a run: every CAM sent (tx) and every copy to a receiver (rx), and summaries per receiver-sender
 // pair and per sender. A copy counts as received when the simulation time reaches its arrival time.
+// tx.t is the hand-over (transmission) time, tx.gen the generation time, tx.ref the time of the position
+// sample in the CAM (generationDeltaTime: "time of the reference position", annex B.3 and B.19).
+// CAMs dropped before the hand-over are in `dropped`.
 export function createCamRecord() {
-  const tx = columns(['t', 'from', 'x', 'speed', 'accel', 'why']);
+  const tx = columns(['t', 'from', 'x', 'speed', 'accel', 'why', 'gen', 'ref']);
+  const dropped = columns(['t', 'from', 'why', 'gen', 'ref']);
   const rx = columns(['tx', 'to', 'arrives', 'lost']);
   const pairs = new Map(); // `${to}<${from}` -> { to, from, received, lost, lastRx, recent }
   const sent = new Map();  // id -> { id, count, lastTx, recent }
@@ -98,16 +116,20 @@ export function createCamRecord() {
   return {
     tx,
     rx,
+    dropped,
     pairs,
     sent,
-    send(t, from, x, speed, accel, why) {
-      const i = tx.push([t, from, x, speed, accel, CAM_WHY.indexOf(why)]);
+    send(t, from, x, speed, accel, why, gen = t, ref = t) {
+      const i = tx.push([t, from, x, speed, accel, CAM_WHY.indexOf(why), gen, ref]);
       if (!sent.has(from)) sent.set(from, { id: from, count: 0, lastTx: -1, recent: [] });
       const s = sent.get(from);
       s.count++;
       s.lastTx = i;
       keepRecent(s.recent, t);
       return i;
+    },
+    drop(t, from, why, gen, ref) {
+      return dropped.push([t, from, CAM_WHY.indexOf(why), gen, ref]);
     },
     receive(i, to, arrives, lost) {
       const j = rx.push([i, to, arrives, lost ? 1 : 0]);

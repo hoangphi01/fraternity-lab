@@ -94,6 +94,23 @@ export const CASES = [
     expected: 1, tolerance: 0, unit: '',
     run: () => Number(JSON.stringify(run(defaultScenario()).history) === JSON.stringify(run(defaultScenario()).history)),
   },
+  {
+    name: 'CAM sender inside the ITS station (model)',
+    formula: '10 m/s, T_CheckCamGen 0.1 s, samples every 1/3 s, hand-over every 0.25 s, max. wait 0.1 s: the CAM of 0.7 s '
+      + 'carries the sample of 2/3 s (6.67 m > 4 m, EN 302 637-2 6.1.3) and leaves at 0.75 s, 0.75 − 2/3 = 0.0833 s later; '
+      + 'the CAM of 1.4 s (sample 4/3 s, hand-over 1.5 s, 0.167 s > 0.1 s) is dropped (dt 0.05, 0.3, 0.07 s)',
+    expected: 0, tolerance: 1e-9, unit: 's deviation',
+    run: () => worst([0.05, 0.3, 0.07], (dt) => {
+      const sim = run({ ...road(dt, [veh(1, 0, 10), veh(2, 50, 10)]), camCheck: 0.1, potiRate: 3, handover: 0.25, camLifetime: 0.1 }, 1.6);
+      const { tx, dropped } = sim.cam;
+      let age = Infinity;
+      for (let i = 0; i < tx.n; i++) if (tx.c.from[i] === 1 && Math.abs(tx.c.gen[i] - 0.7) < 1e-9) age = tx.c.t[i] - tx.c.ref[i];
+      const drops = [];
+      for (let i = 0; i < dropped.n; i++) if (dropped.c.from[i] === 1) drops.push(dropped.c.gen[i]);
+      const drop = drops.length === 1 && Math.abs(drops[0] - 1.4) < 1e-9 ? 0 : Infinity;
+      return age + drop;
+    }, 0.75 - 2 / 3),
+  },
 ];
 
 export function runSelfCheck() {

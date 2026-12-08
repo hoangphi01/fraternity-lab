@@ -70,6 +70,10 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 - Vehicle controls that change heading and speed during a run.
 - Option to compare with a fixed-rate sender.
 
+### Milestone 1.5: inside one ITS station (done, v0.21)
+- Station tab: the blocks of EN 302 637-2 v1.4.1 (5.1 to 5.3) from POTI to the receivers, and a time strip of position samples, checks, generations, hand-overs and receptions of one sender.
+- Model parameters of an implementation: position sample rate, hand-over interval, maximum wait (dropped CAMs); generationDeltaTime is the time of the position sample (annex B.3). Defaults keep the ideal sender.
+
 ### Milestone 2: DENM for EEBL (done, v0.6)
 - Written from ETSI TS 103 831 v2.3.1 (the DENM version used by the project), with the clause cited in the code:
   actionId, detectionTime, referenceTime (6.1.2.2), repetition (6.1.2.3, 8.2.1.5), validityDuration default 600 s (8.2.1.5, 8.4.1.5),
@@ -87,7 +91,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 
 ### Later
 - GeoNetworking forwarding of GeoBroadcast packets (SIMPLE and contention-based forwarding), after adding ETSI EN 302 636-4-1 as a source.
-- Pipeline inside one ITS station: ROS 2 topic → sender → ASN.1 structure → encoded bytes → GeoNetworking router → radio, and back.
+- Pipeline inside one ITS station, in more detail: ASN.1 structure → encoded bytes → GeoNetworking router → radio, and back (the timing part is Milestone 1.5).
 - UPER encoding of a CAM, field by field and bit by bit, from real encoder output.
 - Replay of recorded runs (ROS bag, pcap).
 - Packet loss and latency in the channel model.
@@ -137,6 +141,7 @@ A browser tool that shows C-ITS message exchange between vehicles step by step, 
 | F32 | 1–4 lanes; neighbours, collisions, brake lights and metrics per lane; EEBL relevance by the lane of the event position; drag a vehicle to another lane. |
 | F33 | Measurement error model on reported positions and speeds (DENM, CAM), own random sequences; missed warnings and false alarms counted in Results, Compare and the 1D sweep. |
 | F34 | A scenario file can carry a plain-text description, shown when it is opened; file errors name the file and say which kind of file was expected. |
+| F35 | A Station tab shows the ITS station of one CAM sender (POTI, CA basic service, networking & transport, radio, receivers) and a time strip from position sample to reception; position sample rate, hand-over interval and maximum wait are model parameters, all 0 keeps the ideal sender. |
 | N5 | Memory: histories are stored by column (number arrays); sweeps keep only metrics; editors rebuild only on structure changes. |
 | N1 | Works in current desktop browsers; phones and small screens get a "desktop only" notice (no mobile layout). |
 | N2 | The simulation core has no DOM dependency and is covered by tests runnable with Node.js. |

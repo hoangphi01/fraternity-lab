@@ -1,5 +1,5 @@
 {
-  "version": "0.20.1",
+  "version": "0.21.0",
   "files": [
     "css/style.css",
     "index.html",
@@ -24,6 +24,7 @@
     "js/selfcheck.js",
     "js/sim.js",
     "js/stamp.js",
+    "js/station.js",
     "js/sweep-worker.js",
     "js/sweep.js",
     "js/sweep2d.js",
@@ -43,6 +44,7 @@
     "js/ui/properties.js",
     "js/ui/results.js",
     "js/ui/speedchart.js",
+    "js/ui/stationview.js",
     "js/ui/svgctx.js",
     "js/ui/sweepview.js",
     "js/ui/table.js",

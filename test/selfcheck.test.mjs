@@ -6,7 +6,7 @@ const { runSelfCheck } = await import(new URL('selfcheck.js', base).href);
 
 const results = runSelfCheck();
 for (const r of results) assert.ok(r.ok, `${r.name}: expected ${r.expected}, got ${r.actual} (${r.formula})`);
-assert.equal(results.length, 10);
+assert.equal(results.length, 11);
 
 // every standard value must cite its source: no "TODO verify source" left in the code
 const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(new URL(e.name + '/', dir)) : e.name.endsWith('.js') ? [new URL(e.name, dir)] : []));

@@ -2,7 +2,7 @@
 import { SILENT_LOG } from './log.js';
 import { mulberry32, gaussian } from './random.js';
 import { EEBL_EVENT, DEFAULT_VALIDITY, repetitionTimes, receiveDenm } from './denm.js';
-import { createCamGenerator, createCamRecord } from './cam.js';
+import { createCamGenerator, createCamRecord, sampleTime, handoverTime } from './cam.js';
 // Kept separate so that recorded runs (ROS bag, pcap) can later be replayed through the same view.
 
 export const VEHICLE_DEFAULTS = {
@@ -38,6 +38,7 @@ export const SCENARIO_DEFAULTS = {
   lanes: 1, mode: 'none', hardBrake: 6, sensorRange: 150, latency: 0, jitter: 0, loss: 0, seed: 1,
   denmValidity: 600, repetitionInterval: 0, repetitionDuration: 0,
   cam: true, camMode: 'etsi', camCheck: 0.05, camRate: 10,
+  potiRate: 0, handover: 0, camLifetime: 0, // ITS station model of the CAM sender (0: ideal)
   posErrorLon: 0, posErrorLat: 0, speedError: 0,
 };
 
@@ -107,6 +108,18 @@ export const PARAMS = [
       + 'equipped vehicle within range D, never forwarded (6.1.1). Model choices: T_CheckCamGen (the standard only requires at most '
       + 'T_GenCamMin), the first CAM at the start, no DCC. CAMs are shown, they do not change how drivers react. '
       + 'Each vehicle can override the mode in Properties > V2X live.' },
+  { target: 'scenario', tab: 'channel', panel: 'ITS station (model)', key: 'potiRate', label: 'Position samples', unit: 'Hz', min: 0, max: 100, step: 1 },
+  { target: 'scenario', tab: 'channel', panel: 'ITS station (model)', key: 'handover', label: 'Hand-over every', unit: 's', min: 0, max: 1, step: 0.01 },
+  { target: 'scenario', tab: 'channel', panel: 'ITS station (model)', key: 'camLifetime', label: 'Max. wait', unit: 's', min: 0, max: 1, step: 0.01,
+    note: 'Model parameters, not from a standard: how an implementation of the CAM sender may work inside the ITS '
+      + 'station (see the Station tab). EN 302 637-2 v1.4.1 places the CA basic service between the data provisioning '
+      + 'facilities, e.g. POTI for position and time (5.1, 5.3.2), and the networking & transport layer, to which it '
+      + 'hands each CAM for single-hop broadcast (5.3.3, 5.3.4.1); "the most recent in-vehicle data shall be included" '
+      + '(5.2), and generationDeltaTime is the time of the reference position (annex B.3, B.19). Position samples: '
+      + 'the position is updated that many times per second, a CAM carries the newest sample, and no CAM is checked '
+      + 'while the sample is the one of the last CAM (0: the exact state at each check). Hand-over every: a CAM waits '
+      + 'for the next multiple of this interval before it is handed over (0: at once). Max. wait: a CAM older than this '
+      + '(hand-over time minus sample time) is dropped instead (0: never). All 0 gives the ideal sender of the CAM panel.' },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'x', label: 'Start position', unit: 'm', min: 0, max: 'roadLength', step: 1 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'lane', label: 'Lane', unit: '', min: 1, max: 'lanes', step: 1 },
   { target: 'vehicle', tab: 'vehicle', panel: 'Motion', key: 'speed', label: 'Initial speed', unit: 'm/s', min: 0, max: 70, step: 0.5 },
@@ -308,6 +321,9 @@ export class Simulation {
         : null;
     }
     this.camChecked = -1;
+    this.camQueue = []; // generated CAMs waiting for the hand-over: { t, gen, ref, v, x, speed, accel, why, seq }
+    this.camSeq = 0;
+    for (const v of this.vehicles) { v.potiLast = null; v.camRef = null; } // newest position sample, sample of the last CAM
     this.camRng = mulberry32((this.scenario.seed ^ 0x5bd1e995) >>> 0);
     this.cam = createCamRecord();
     this.denmErrRng = mulberry32((sc.seed ^ 0x27d4eb2f) >>> 0); // measurement errors of DENMs
@@ -573,35 +589,68 @@ export class Simulation {
 
   // CAMs at the check instants inside the step, on the final motion of the step (after brakes and collisions).
   // Single hop to every equipped vehicle within range D, ahead or behind (EN 302 637-2, 6.1.1); the channel
-  // model is the one of the EEBL warnings, with its own random numbers.
+  // model is the one of the EEBL warnings, with its own random numbers. The ITS station model (potiRate,
+  // handover, camLifetime; 0: ideal) decides which position a CAM carries and when it is handed over.
   generateCams(onRoad, motion, t0, dt) {
     const sc = this.scenario;
     if (sc.cam === false) return;
-    const receivers = onRoad.filter((v) => v.equipped);
-    // check instants of every sender (each has its own period), in time order, then vehicle order
-    const checks = [];
-    for (const v of onRoad) if (v.camGen) for (const tc of v.camGen.checkTimes(this.camChecked, t0 + dt)) checks.push({ tc, v });
-    checks.sort((a, b) => a.tc - b.tc);
-    for (const { tc, v } of checks) {
-      const s = Math.max(0, tc - t0);
+    const t1 = t0 + dt;
+    const rate = sc.potiRate ?? 0;
+    // state of v at time t of this step (position, speed, acceleration), from its motion
+    const stateAt = (v, t) => {
       const m = motion.get(v);
-      const x = posAt(m, s);
+      const s = Math.max(0, t - t0);
       const speed = velAt(m, s);
-      const why = v.camGen.check(tc, { x, speed, heading: 0 });
-      if (!why) continue;
       const h = Math.min(1e-3, dt);
       const accel = s >= h ? (speed - velAt(m, s - h)) / h : (velAt(m, s + h) - speed) / h;
+      return { t, x: posAt(m, s), speed, accel };
+    };
+    // the newest position sample at t: in this step from the motion, otherwise the one kept from a step before
+    const sampleAt = (v, t) => {
+      const ts = sampleTime(t, rate);
+      return ts >= t0 - 1e-9 || !v.potiLast ? stateAt(v, ts) : v.potiLast;
+    };
+    // check instants of every sender (each has its own period), in time order, then vehicle order
+    const checks = [];
+    for (const v of onRoad) if (v.camGen) for (const tc of v.camGen.checkTimes(this.camChecked, t1)) checks.push({ tc, v });
+    checks.sort((a, b) => a.tc - b.tc);
+    for (const { tc, v } of checks) {
+      const smp = rate > 0 ? sampleAt(v, tc) : stateAt(v, tc);
+      if (rate > 0 && v.camRef !== null && Math.abs(smp.t - v.camRef) < 1e-9) continue; // no new sample yet
+      const why = v.camGen.check(tc, { x: smp.x, speed: smp.speed, heading: 0 });
+      if (!why) continue;
+      v.camRef = smp.t;
       // reported position and speed with the measurement error (model); the radio range uses the true positions
       const ex = sc.posErrorLon > 0 ? sc.posErrorLon * gaussian(this.camErrRng) : 0;
       const es = sc.speedError > 0 ? sc.speedError * gaussian(this.camErrRng) : 0;
-      const tx = this.cam.send(tc, v.id, x + ex, speed + es, accel, why);
+      this.camQueue.push({ t: handoverTime(tc, sc.handover ?? 0), gen: tc, ref: smp.t, v,
+        x: smp.x + ex, speed: smp.speed + es, accel: smp.accel, why, seq: this.camSeq++ });
+    }
+    // hand-over inside this step, in time order (then generation order); the queue keeps the later ones
+    this.camQueue.sort((a, b) => a.t - b.t || a.seq - b.seq);
+    const receivers = onRoad.filter((v) => v.equipped);
+    while (this.camQueue.length && this.camQueue[0].t <= t1 + 1e-9) {
+      const q = this.camQueue.shift();
+      if (!motion.has(q.v)) continue; // the sender left the road before the hand-over
+      if (sc.camLifetime > 0 && q.t - q.ref > sc.camLifetime + 1e-9) {
+        this.cam.drop(q.t, q.v.id, q.why, q.gen, q.ref);
+        continue;
+      }
+      const s = Math.max(0, q.t - t0);
+      const xs = posAt(motion.get(q.v), s);
+      const tx = this.cam.send(q.t, q.v.id, q.x, q.speed, q.accel, q.why, q.gen, q.ref);
       for (const u of receivers) {
-        if (u === v || Math.abs(posAt(motion.get(u), s) - x) > sc.range) continue;
-        if (sc.loss > 0 && this.camRng() < sc.loss) { this.cam.receive(tx, u.id, tc, true); continue; }
-        this.cam.receive(tx, u.id, tc + sc.latency + (sc.jitter > 0 ? sc.jitter * this.camRng() : 0), false);
+        if (u === q.v || Math.abs(posAt(motion.get(u), s) - xs) > sc.range) continue;
+        if (sc.loss > 0 && this.camRng() < sc.loss) { this.cam.receive(tx, u.id, q.t, true); continue; }
+        this.cam.receive(tx, u.id, q.t + sc.latency + (sc.jitter > 0 ? sc.jitter * this.camRng() : 0), false);
       }
     }
-    this.camChecked = t0 + dt;
+    // keep the newest sample of each sender for the checks of later steps
+    if (rate > 0) for (const v of onRoad) if (v.camGen) {
+      const ts = sampleTime(t1, rate);
+      if (ts >= t0 - 1e-9) v.potiLast = stateAt(v, ts);
+    }
+    this.camChecked = t1;
   }
 
   // Pairs of vehicle ids in communication range (simple disc model, no loss or delay yet).
